@@ -22,11 +22,14 @@ interface PendingBill {
   balance_amount: number
   date: string
   description: string | null
+  status: string
+  action_type: 'new' | 'updated'
 }
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState("ledger")
   const [pendingBills, setPendingBills] = useState<PendingBill[]>([])
+  const [reviewBills, setReviewBills] = useState<PendingBill[]>([])
   const [loading, setLoading] = useState(false)
   const { toast } = useToast()
   const supabase = createClient()
@@ -35,7 +38,7 @@ export default function HomePage() {
     try {
       console.log("Fetching pending bills...")
       
-      // Fetch bills that haven't been added to ledger yet
+      // Fetch bills that haven't been added to ledger yet (draft status)
       const { data: billsData, error: billsError } = await supabase
         .from("bills")
         .select(`
@@ -46,6 +49,7 @@ export default function HomePage() {
           balance_amount,
           date,
           description,
+          status,
           company:companies(name)
         `)
         .eq("status", "draft")
@@ -83,7 +87,9 @@ export default function HomePage() {
             total_amount: bill.total_amount,
             balance_amount: bill.balance_amount,
             date: bill.date,
-            description: bill.description
+            description: bill.description,
+            status: bill.status,
+            action_type: 'new'
           })
         }
       }
@@ -93,6 +99,78 @@ export default function HomePage() {
 
     } catch (error: any) {
       console.error("Error fetching pending bills:", error)
+    }
+  }, [supabase])
+
+  const fetchReviewBills = useCallback(async () => {
+    try {
+      console.log("Fetching bills pending review...")
+      
+      // Fetch bills that are pending review
+      const { data: billsData, error: billsError } = await supabase
+        .from("bills")
+        .select(`
+          id,
+          bill_no,
+          company_id,
+          total_amount,
+          balance_amount,
+          date,
+          description,
+          status,
+          company:companies(name)
+        `)
+        .eq("status", "pending_review")
+
+      if (billsError) {
+        console.error("Error fetching review bills:", billsError)
+        throw billsError
+      }
+
+      console.log("Found review bills:", billsData)
+
+      const reviewBillsList: PendingBill[] = []
+      
+      for (const bill of billsData || []) {
+        // Check if this bill already has a transaction (updated bill)
+        const { data: existingTransaction, error: transactionError } = await supabase
+          .from("transactions")
+          .select("id")
+          .eq("company_id", bill.company_id)
+          .ilike("description", `%Bill ${bill.bill_no}%`)
+          .limit(1)
+
+        if (transactionError) {
+          console.error("Error checking transaction:", transactionError)
+          continue
+        }
+
+        const actionType = existingTransaction && existingTransaction.length > 0 ? 'updated' : 'new'
+
+        reviewBillsList.push({
+          id: bill.id,
+          bill_no: bill.bill_no,
+          company_id: bill.company_id,
+          company_name: (bill.company as any).name,
+          total_amount: bill.total_amount,
+          balance_amount: bill.balance_amount,
+          date: bill.date,
+          description: bill.description,
+          status: bill.status,
+          action_type: actionType
+        })
+      }
+
+      setReviewBills(reviewBillsList)
+      console.log("Review bills state updated:", reviewBillsList)
+
+    } catch (error) {
+      console.error("Error fetching review bills:", error)
+      toast({
+        title: "Error",
+        description: "Failed to fetch bills pending review",
+        variant: "destructive",
+      })
     }
   }, [supabase])
 
@@ -219,23 +297,145 @@ export default function HomePage() {
     }
   }
 
+  const approveReviewBills = async () => {
+    if (reviewBills.length === 0) {
+      toast({
+        title: "No Bills to Review",
+        description: "No bills are pending review.",
+      })
+      return
+    }
+
+    try {
+      setLoading(true)
+      console.log("Starting to approve review bills. Bills:", reviewBills)
+
+      for (const bill of reviewBills) {
+        console.log("Processing review bill:", bill)
+        
+        if (bill.action_type === 'updated') {
+          // Update existing transaction
+          const { data: existingTransaction, error: findError } = await supabase
+            .from("transactions")
+            .select("*")
+            .eq("company_id", bill.company_id)
+            .ilike("description", `%Bill ${bill.bill_no}%`)
+            .single()
+
+          if (findError) {
+            console.error("Error finding existing transaction:", findError)
+            throw findError
+          }
+
+          const { error: updateError } = await supabase
+            .from("transactions")
+            .update({
+              transaction_date: bill.date,
+              description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+              receipt_amount: bill.total_amount,
+              payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+            })
+            .eq("id", existingTransaction.id)
+
+          if (updateError) {
+            console.error("Error updating transaction:", updateError)
+            throw updateError
+          }
+
+          console.log("Successfully updated transaction for bill:", bill.bill_no)
+        } else {
+          // Create new transaction
+          const { data: lastTransaction, error: serialError } = await supabase
+            .from("transactions")
+            .select("serial_number")
+            .eq("company_id", bill.company_id)
+            .order("serial_number", { ascending: false })
+            .limit(1)
+
+          if (serialError) {
+            console.error("Error getting serial number:", serialError)
+            throw serialError
+          }
+
+          const nextSerial = lastTransaction && lastTransaction.length > 0 
+            ? lastTransaction[0].serial_number + 1 
+            : 1
+
+          const transactionData = {
+            company_id: bill.company_id,
+            serial_number: nextSerial,
+            transaction_date: bill.date,
+            description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+            receipt_amount: bill.total_amount,
+            payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+          }
+
+          const { error: insertError } = await supabase
+            .from("transactions")
+            .insert(transactionData)
+
+          if (insertError) {
+            console.error("Error inserting transaction:", insertError)
+            throw insertError
+          }
+
+          console.log("Successfully created transaction for bill:", bill.bill_no)
+        }
+
+        // Update bill status to 'sent' since it's now approved and in the ledger
+        const { error: updateError } = await supabase
+          .from("bills")
+          .update({ status: "sent" })
+          .eq("id", bill.id)
+
+        if (updateError) {
+          console.error("Error updating bill status:", updateError)
+          throw updateError
+        }
+
+        console.log("Successfully updated bill status for:", bill.bill_no)
+      }
+
+      await fetchReviewBills()
+      await fetchPendingBills()
+
+      toast({
+        title: "Success",
+        description: `${reviewBills.length} bill(s) approved and added to ledger successfully!`,
+      })
+
+    } catch (error: any) {
+      console.error("Error approving review bills:", error)
+      
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to approve bills. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
   useEffect(() => {
     fetchPendingBills()
-  }, [fetchPendingBills])
+    fetchReviewBills()
+  }, [fetchPendingBills, fetchReviewBills])
 
   useEffect(() => {
     // When switching to ledger tab, refresh pending bills
     if (activeTab === "ledger") {
       fetchPendingBills()
+      fetchReviewBills()
     }
-  }, [activeTab, fetchPendingBills])
+  }, [activeTab, fetchPendingBills, fetchReviewBills])
 
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto p-6">
         <div className="mb-8 flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">White Way pvt ltd</h1>
+            <h1 className="text-3xl font-bold text-foreground mb-2">White Way </h1>
             <p className="text-muted-foreground">Managing ledger and bills for companies</p>
           </div>
           <Link href="/setup">
@@ -251,10 +451,19 @@ export default function HomePage() {
             <TabsTrigger value="ledger" className="flex items-center gap-2">
               <FileText className="h-4 w-4" />
               Ledger Management
-              {pendingBills.length > 0 && (
-                <Badge variant="destructive" className="ml-2">
-                  {pendingBills.length}
-                </Badge>
+              {(pendingBills.length > 0 || reviewBills.length > 0) && (
+                <div className="flex gap-1">
+                  {reviewBills.length > 0 && (
+                    <Badge variant="default" className="ml-1">
+                      {reviewBills.length}
+                    </Badge>
+                  )}
+                  {pendingBills.length > 0 && (
+                    <Badge variant="destructive" className="ml-1">
+                      {pendingBills.length}
+                    </Badge>
+                  )}
+                </div>
               )}
             </TabsTrigger>
             <TabsTrigger value="bills" className="flex items-center gap-2">
@@ -264,6 +473,49 @@ export default function HomePage() {
           </TabsList>
 
           <TabsContent value="ledger" className="space-y-6">
+            {/* Review Bills Section */}
+            {reviewBills.length > 0 && (
+              <Card className="border-blue-200 bg-blue-50">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-blue-800">
+                    <CheckCircle className="h-5 w-5" />
+                    Bills Pending Review
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <p className="text-blue-700">
+                      You have {reviewBills.length} bill(s) pending review before adding to the ledger.
+                    </p>
+                    
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {reviewBills.map((bill) => (
+                        <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Bill {bill.bill_no}</span>
+                            <Badge variant={bill.action_type === 'new' ? 'default' : 'secondary'} className="text-xs">
+                              {bill.action_type === 'new' ? 'New' : 'Updated'}
+                            </Badge>
+                          </div>
+                          <span className="text-muted-foreground">{bill.company_name}</span>
+                          <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <Button 
+                      onClick={approveReviewBills}
+                      disabled={loading}
+                      className="w-full flex items-center gap-2"
+                    >
+                      <CheckCircle className="h-4 w-4" />
+                      {loading ? "Approving..." : `Approve & Add ${reviewBills.length} Bill(s) to Ledger`}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Pending Bills Notification */}
             {pendingBills.length > 0 && (
               <Card className="border-yellow-200 bg-yellow-50">

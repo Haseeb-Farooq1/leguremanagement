@@ -389,9 +389,9 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
   if (loading && !bill) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-4xl max-h-[90vh]">
+        <DialogContent className="!max-w-[90vw] !w-[90vw] max-h-[95vh] overflow-y-auto sm:!max-w-[90vw] md:!max-w-[90vw] lg:!max-w-[90vw] xl:!max-w-[90vw]">
           <DialogHeader>
-            <DialogTitle>Edit Bill</DialogTitle>
+            <DialogTitle className="text-xl">Edit Bill</DialogTitle>
           </DialogHeader>
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
@@ -406,9 +406,9 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="!max-w-[90vw] !w-[90vw] max-h-[95vh] overflow-y-auto sm:!max-w-[90vw] md:!max-w-[90vw] lg:!max-w-[90vw] xl:!max-w-[90vw]">
         <DialogHeader>
-          <DialogTitle>Edit Bill - {bill?.bill_no}</DialogTitle>
+          <DialogTitle className="text-xl">Edit Bill - {bill?.bill_no}</DialogTitle>
         </DialogHeader>
 
         <Form {...form}>

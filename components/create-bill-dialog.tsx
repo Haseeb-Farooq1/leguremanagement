@@ -70,6 +70,8 @@ interface ExpenseItem {
   expense_type: string
   paid_by_party: string
   paid_by_us: string
+  is_manual: boolean
+  manual_type: string
 }
 
 interface CreateBillDialogProps {
@@ -80,7 +82,7 @@ interface CreateBillDialogProps {
 
 const defaultExpenseTypes = [
   "Custom duty as per GD Rs",
-  "PRA duty as per receipt Rs",
+  "PRA duty as per receipt Rs", 
   "PSW Fee",
   "GD filling coupon",
   "CAA as per receipt",
@@ -97,11 +99,13 @@ const defaultExpenseTypes = [
   "Sales Tax 16% at Rs.1000/-"
 ]
 
+console.log("Default expense types loaded:", defaultExpenseTypes.length) // Debug log
+
 export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDialogProps) {
   const [companies, setCompanies] = useState<Company[]>([])
   const [loading, setLoading] = useState(false)
   const [expenses, setExpenses] = useState<ExpenseItem[]>([
-    { id: "1", expense_type: "", paid_by_party: "", paid_by_us: "" }
+    { id: "1", expense_type: "", paid_by_party: "", paid_by_us: "", is_manual: false, manual_type: "" }
   ])
   const { toast } = useToast()
   const supabase = createClient()
@@ -155,7 +159,9 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         id: Date.now().toString(),
         expense_type: "",
         paid_by_party: "",
-        paid_by_us: ""
+        paid_by_us: "",
+        is_manual: false,
+        manual_type: ""
       }
     ])
   }
@@ -170,6 +176,19 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
     setExpenses(expenses.map(item => 
       item.id === id ? { ...item, [field]: value } : item
     ))
+  }
+
+  const handleExpenseTypeChange = (id: string, value: string) => {
+    console.log("Expense type changed:", id, value) // Debug log
+    if (value === "MANUAL_INPUT") {
+      setExpenses(expenses.map(item => 
+        item.id === id ? { ...item, is_manual: true, expense_type: "", manual_type: "" } : item
+      ))
+    } else {
+      setExpenses(expenses.map(item => 
+        item.id === id ? { ...item, is_manual: false, expense_type: value, manual_type: "" } : item
+      ))
+    }
   }
 
   const calculateTotals = () => {
@@ -227,10 +246,13 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
 
       // Create expense items
       const expenseItems = expenses
-        .filter(item => item.expense_type.trim() !== "")
+        .filter(item => {
+          const expenseType = item.is_manual ? item.manual_type : item.expense_type
+          return expenseType.trim() !== ""
+        })
         .map((item, index) => ({
           bill_id: billData.id,
-          expense_type: item.expense_type,
+          expense_type: item.is_manual ? item.manual_type : item.expense_type,
           paid_by_party: parseFloat(item.paid_by_party) || 0,
           paid_by_us: parseFloat(item.paid_by_us) || 0,
           sort_order: index
@@ -245,7 +267,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       }
 
       form.reset()
-      setExpenses([{ id: "1", expense_type: "", paid_by_party: "", paid_by_us: "" }])
+      setExpenses([{ id: "1", expense_type: "", paid_by_party: "", paid_by_us: "", is_manual: false, manual_type: "" }])
       onSuccess()
 
     } catch (error) {
@@ -278,9 +300,9 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="!max-w-[90vw] !w-[90vw] max-h-[95vh] overflow-y-auto sm:!max-w-[90vw] md:!max-w-[90vw] lg:!max-w-[90vw] xl:!max-w-[90vw]">
         <DialogHeader>
-          <DialogTitle>Create New Bill</DialogTitle>
+          <DialogTitle className="text-xl">Create New Bill</DialogTitle>
         </DialogHeader>
 
         <Form {...form}>
@@ -290,12 +312,12 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               <CardHeader>
                 <CardTitle className="text-lg">Company Information</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <CardContent>
                 <FormField
                   control={form.control}
                   name="company_id"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="max-w-md">
                       <FormLabel>Company *</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
@@ -330,7 +352,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               <CardHeader>
                 <CardTitle className="text-lg">Bill Details</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <CardContent className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
                 <FormField
                   control={form.control}
                   name="bill_no"
@@ -541,7 +563,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                   )}
                 />
 
-                <div className="md:col-span-3">
+                <div className="col-span-full">
                   <FormField
                     control={form.control}
                     name="description"
@@ -551,7 +573,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                         <FormControl>
                           <Textarea 
                             placeholder="Protection Window"
-                            className="min-h-[80px]"
+                            className="min-h-[100px]"
                             {...field} 
                           />
                         </FormControl>
@@ -582,17 +604,22 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               </CardHeader>
               <CardContent className="space-y-4">
                 {expenses.map((expense) => (
-                  <div key={expense.id} className="grid grid-cols-1 md:grid-cols-5 gap-4 p-4 border rounded-lg">
-                    <div className="md:col-span-2">
+                  <div key={expense.id} className="grid grid-cols-1 md:grid-cols-6 lg:grid-cols-7 gap-4 p-4 border rounded-lg">
+                    <div className="md:col-span-3 lg:col-span-4 space-y-2">
                       <label className="text-sm font-medium">Expense Type</label>
                       <Select
-                        value={expense.expense_type}
-                        onValueChange={(value) => updateExpenseItem(expense.id, "expense_type", value)}
+                        value={expense.is_manual ? "MANUAL_INPUT" : expense.expense_type}
+                        onValueChange={(value) => handleExpenseTypeChange(expense.id, value)}
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Select expense type" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="bg-red-100 border-4 border-red-500">
+                          <SelectItem value="MANUAL_INPUT" className="bg-yellow-200 border-2 border-yellow-500 font-bold text-red-700">
+                            <div className="flex items-center gap-2 py-2">
+                              <span className="font-bold text-red-400 text-lg">MANUAL INPUT OPTION</span>
+                            </div>
+                          </SelectItem>
                           {defaultExpenseTypes.map((type) => (
                             <SelectItem key={type} value={type}>
                               {type}
@@ -600,6 +627,14 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                           ))}
                         </SelectContent>
                       </Select>
+                      {expense.is_manual && (
+                        <Input
+                          placeholder="Enter custom expense type"
+                          value={expense.manual_type}
+                          onChange={(e) => updateExpenseItem(expense.id, "manual_type", e.target.value)}
+                          className="mt-2"
+                        />
+                      )}
                     </div>
                     <div>
                       <label className="text-sm font-medium">Paid By Party</label>
@@ -639,28 +674,28 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                 <Separator />
 
                 {/* Totals */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-muted/50 p-4 rounded-lg">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-muted/50 p-6 rounded-lg">
                   <div>
                     <label className="text-sm font-medium">Total Paid By Party</label>
-                    <div className="text-lg font-semibold text-green-600">
+                    <div className="text-xl font-semibold text-green-600">
                       Rs {totals.totalPaidByParty.toFixed(2)}
                     </div>
                   </div>
                   <div>
                     <label className="text-sm font-medium">Total Paid By US</label>
-                    <div className="text-lg font-semibold text-blue-600">
+                    <div className="text-xl font-semibold text-blue-600">
                       Rs {totals.totalPaidByUs.toFixed(2)}
                     </div>
                   </div>
                   <div>
                     <label className="text-sm font-medium">Grand Total</label>
-                    <div className="text-lg font-semibold">
+                    <div className="text-xl font-semibold">
                       Rs {totals.totalAmount.toFixed(2)}
                     </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField
                     control={form.control}
                     name="advance_amount"
@@ -681,7 +716,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                   />
                   <div>
                     <label className="text-sm font-medium">Balance Amount</label>
-                    <div className={`text-lg font-semibold ${totals.balanceAmount >= 0 ? 'text-red-600' : 'text-green-600'}`}>
+                    <div className={`text-xl font-semibold ${totals.balanceAmount >= 0 ? 'text-red-600' : 'text-green-600'}`}>
                       Rs {totals.balanceAmount.toFixed(2)}
                     </div>
                   </div>
@@ -690,16 +725,17 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
             </Card>
 
             {/* Form Actions */}
-            <div className="flex justify-end gap-4">
+            <div className="flex justify-end gap-4 pt-4">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => onOpenChange(false)}
                 disabled={loading}
+                size="lg"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={loading}>
+              <Button type="submit" disabled={loading} size="lg">
                 {loading ? "Creating..." : "Create Bill"}
               </Button>
             </div>
