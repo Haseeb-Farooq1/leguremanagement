@@ -309,10 +309,7 @@ export default function HomePage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  Company Selection
-                  <AddCompanyDialog />
-                </CardTitle>
+                <CardTitle>Company Selection</CardTitle>
               </CardHeader>
               <CardContent>
                 <CompanySelector />

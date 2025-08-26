@@ -233,7 +233,7 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
               </div>
             </div>
             
-            <DialogFooter>
+            <DialogFooter className="flex flex-row justify-end gap-2 pt-4">
               <Button 
                 type="button" 
                 variant="outline" 
