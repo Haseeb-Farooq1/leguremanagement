@@ -1,0 +1,336 @@
+"use client"
+
+import { useState, useEffect, useMemo } from "react"
+import { createClient } from "@/lib/supabase/client"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import { Edit, Trash2, Building2, MapPin, Printer } from "lucide-react"
+import { AddTransactionDialog } from "./add-transaction-dialog"
+import { EditTransactionDialog } from "./edit-transaction-dialog"
+import { PrintableReport } from "./printable-report"
+import { useToast } from "@/hooks/use-toast"
+
+interface Company {
+  id: string
+  name: string
+  location: string | null
+}
+
+interface Transaction {
+  id: string
+  serial_number: number
+  transaction_date: string
+  description: string
+  receipt_amount: number
+  payment_amount: number
+}
+
+interface TransactionWithBalance extends Transaction {
+  running_balance: number
+}
+
+interface TransactionTableProps {
+  company: Company
+}
+
+export function TransactionTable({ company }: TransactionTableProps) {
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [loading, setLoading] = useState(true)
+  const [editingTransaction, setEditingTransaction] = useState<TransactionWithBalance | null>(null)
+  const [showPrintView, setShowPrintView] = useState(false)
+  const { toast } = useToast()
+  const supabase = createClient()
+
+  useEffect(() => {
+    if (company.id) {
+      fetchTransactions()
+    }
+  }, [company.id])
+
+  // Calculate running balances for all transactions
+  const transactionsWithBalance = useMemo(() => {
+    // Sort transactions by serial number to ensure correct order
+    const sortedTransactions = [...transactions].sort((a, b) => a.serial_number - b.serial_number)
+    
+    let runningBalance = 0
+    
+    return sortedTransactions.map((transaction): TransactionWithBalance => {
+      // Calculate balance: receipts add, payments subtract
+      runningBalance += (transaction.receipt_amount || 0) - (transaction.payment_amount || 0)
+      
+      return {
+        ...transaction,
+        running_balance: runningBalance
+      }
+    })
+  }, [transactions])
+
+  // Calculate summary totals
+  const summary = useMemo(() => {
+    const totalReceipts = transactions.reduce((sum, t) => sum + (t.receipt_amount || 0), 0)
+    const totalPayments = transactions.reduce((sum, t) => sum + (t.payment_amount || 0), 0)
+    const finalBalance = totalReceipts - totalPayments
+    
+    return {
+      totalReceipts,
+      totalPayments,
+      finalBalance
+    }
+  }, [transactions])
+
+  const fetchTransactions = async () => {
+    setLoading(true)
+    try {
+      const { data, error } = await supabase
+        .from("transactions")
+        .select("id, serial_number, transaction_date, description, receipt_amount, payment_amount")
+        .eq("company_id", company.id)
+        .order("serial_number")
+
+      if (error) {
+        console.error("Error fetching transactions:", error)
+        toast({
+          title: "Error",
+          description: "Failed to load transactions",
+          variant: "destructive",
+        })
+        return
+      }
+
+      setTransactions(data || [])
+    } catch (error) {
+      console.error("Error:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDeleteTransaction = async (transactionId: string) => {
+    if (!confirm("Are you sure you want to delete this transaction?")) {
+      return
+    }
+
+    try {
+      const { error } = await supabase.from("transactions").delete().eq("id", transactionId)
+
+      if (error) {
+        toast({
+          title: "Error",
+          description: "Failed to delete transaction",
+          variant: "destructive",
+        })
+        return
+      }
+
+      toast({
+        title: "Success",
+        description: "Transaction deleted successfully",
+      })
+
+      fetchTransactions()
+    } catch (error) {
+      console.error("Error deleting transaction:", error)
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handlePrint = () => {
+    setShowPrintView(true)
+    setTimeout(() => {
+      window.print()
+      setShowPrintView(false)
+    }, 100)
+  }
+
+  const formatCurrency = (amount: number) => {
+    if (isNaN(amount)) return "Rs 0"
+    
+    return new Intl.NumberFormat("en-PK", {
+      style: "currency",
+      currency: "PKR",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount)
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("en-GB")
+  }
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="flex items-center justify-center py-8">
+          <div className="text-muted-foreground">Loading transactions...</div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      {showPrintView && <PrintableReport company={company} transactions={transactionsWithBalance} />}
+
+      <Card className="border-primary/20 bg-primary/5">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Building2 className="h-5 w-5 text-primary" />
+              <div>
+                <div className="text-xl font-bold text-primary">{company.name}</div>
+                {company.location && (
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                    <MapPin className="h-3 w-3" />
+                    {company.location}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {transactions.length > 0 && (
+                <Button size="sm" variant="outline" onClick={handlePrint} className="gap-2 bg-transparent">
+                  <Printer className="h-4 w-4" />
+                  Print Report
+                </Button>
+              )}
+              <AddTransactionDialog company={company} onSuccess={fetchTransactions} />
+            </div>
+          </CardTitle>
+        </CardHeader>
+      </Card>
+
+      {/* Summary Card */}
+      {transactions.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Summary</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="text-center p-4 bg-green-50 rounded-lg border border-green-200">
+                <div className="text-sm text-green-600 font-medium">Total Receipts</div>
+                <div className="text-2xl font-bold text-green-700">{formatCurrency(summary.totalReceipts)}</div>
+              </div>
+              <div className="text-center p-4 bg-red-50 rounded-lg border border-red-200">
+                <div className="text-sm text-red-600 font-medium">Total Payments</div>
+                <div className="text-2xl font-bold text-red-700">{formatCurrency(summary.totalPayments)}</div>
+              </div>
+              <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <div className="text-sm text-blue-600 font-medium">Final Balance</div>
+                <div className={`text-2xl font-bold ${summary.finalBalance >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                  {formatCurrency(summary.finalBalance)}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <span>Transaction Records</span>
+            <Badge variant="secondary">{transactions.length} transactions</Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {transactions.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12">
+              <div className="text-muted-foreground mb-4">No transactions found</div>
+              <AddTransactionDialog company={company} onSuccess={fetchTransactions} />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="w-16 text-center font-semibold">S.NO</TableHead>
+                    <TableHead className="w-32 font-semibold">DATE</TableHead>
+                    <TableHead className="font-semibold">DESCRIPTION</TableHead>
+                    <TableHead className="w-32 text-right font-semibold">RECEIPT</TableHead>
+                    <TableHead className="w-32 text-right font-semibold">PAYMENTS</TableHead>
+                    <TableHead className="w-32 text-right font-semibold">BALANCE</TableHead>
+                    <TableHead className="w-24 text-center font-semibold">ACTIONS</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {transactionsWithBalance.map((transaction) => (
+                    <TableRow key={transaction.id} className="hover:bg-muted/30">
+                      <TableCell className="text-center font-medium">{transaction.serial_number}</TableCell>
+                      <TableCell className="font-mono text-sm">{formatDate(transaction.transaction_date)}</TableCell>
+                      <TableCell className="font-medium">{transaction.description}</TableCell>
+                      <TableCell className="text-right font-mono">
+                        {transaction.receipt_amount > 0 ? (
+                          <span className="text-green-600 font-semibold">
+                            {formatCurrency(transaction.receipt_amount)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-mono">
+                        {transaction.payment_amount > 0 ? (
+                          <span className="text-red-600 font-semibold">
+                            {formatCurrency(transaction.payment_amount)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-bold">
+                        <span className={transaction.running_balance >= 0 ? "text-green-700" : "text-red-700"}>
+                          {formatCurrency(transaction.running_balance)}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingTransaction(transaction)}
+                            className="h-8 w-8 p-0"
+                          >
+                            <Edit className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleDeleteTransaction(transaction.id)}
+                            className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {editingTransaction && (
+        <EditTransactionDialog
+          transaction={{
+            ...editingTransaction,
+            balance: editingTransaction.running_balance
+          }}
+          company={company}
+          onSuccess={() => {
+            fetchTransactions()
+            setEditingTransaction(null)
+          }}
+          onClose={() => setEditingTransaction(null)}
+        />
+      )}
+    </div>
+  )
+}
