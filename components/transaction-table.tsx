@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge"
 import { Edit, Trash2, Building2, MapPin, Printer } from "lucide-react"
 import { AddTransactionDialog } from "./add-transaction-dialog"
 import { EditTransactionDialog } from "./edit-transaction-dialog"
-import { PrintableReport } from "./printable-report"
 import { useToast } from "@/hooks/use-toast"
 
 interface Company {
@@ -39,7 +38,6 @@ export function TransactionTable({ company }: TransactionTableProps) {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [loading, setLoading] = useState(true)
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithBalance | null>(null)
-  const [showPrintView, setShowPrintView] = useState(false)
   const { toast } = useToast()
   const supabase = createClient()
 
@@ -139,11 +137,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
   }
 
   const handlePrint = () => {
-    setShowPrintView(true)
-    setTimeout(() => {
-      window.print()
-      setShowPrintView(false)
-    }, 100)
+    window.print()
   }
 
   const formatCurrency = (amount: number) => {
@@ -172,10 +166,56 @@ export function TransactionTable({ company }: TransactionTableProps) {
   }
 
   return (
-    <div className="space-y-4">
-      {showPrintView && <PrintableReport company={company} transactions={transactionsWithBalance} />}
+    <>
+      <style jsx global>{`
+        @media print {
+          /* Hide everything by default */
+          body * {
+            visibility: hidden;
+          }
+          
+          /* Show only the print area and its children */
+          .print-area,
+          .print-area * {
+            visibility: visible;
+          }
+          
+          /* Position the print area at the top */
+          .print-area {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            background: white !important;
+            border: none !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+            padding: 20px !important;
+          }
+          
+          /* Hide no-print elements even within print area */
+          .no-print {
+            visibility: hidden !important;
+            display: none !important;
+          }
+          
+          body {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            margin: 0;
+            padding: 0;
+          }
+        }
+        @media screen {
+          .print-only {
+            display: none;
+          }
+        }
+      `}</style>
+      <div className="space-y-4">
 
-      <Card className="border-primary/20 bg-primary/5">
+      <div className="print-area">
+        <Card className="border-primary/20 bg-primary/5">
         <CardHeader className="pb-4">
           <CardTitle className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -190,7 +230,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 no-print">
               {transactions.length > 0 && (
                 <Button size="sm" variant="outline" onClick={handlePrint} className="gap-2 bg-transparent">
                   <Printer className="h-4 w-4" />
@@ -254,7 +294,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
                     <TableHead className="w-32 text-right font-semibold">RECEIPT</TableHead>
                     <TableHead className="w-32 text-right font-semibold">PAYMENTS</TableHead>
                     <TableHead className="w-32 text-right font-semibold">BALANCE</TableHead>
-                    <TableHead className="w-24 text-center font-semibold">ACTIONS</TableHead>
+                    <TableHead className="w-24 text-center font-semibold no-print">ACTIONS</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -286,7 +326,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
                           {formatCurrency(transaction.running_balance)}
                         </span>
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="text-center no-print">
                         <div className="flex items-center justify-center gap-1">
                           <Button
                             size="sm"
@@ -314,6 +354,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
           )}
         </CardContent>
       </Card>
+      </div>
 
       {editingTransaction && (
         <EditTransactionDialog
@@ -330,5 +371,6 @@ export function TransactionTable({ company }: TransactionTableProps) {
         />
       )}
     </div>
+    </>
   )
 }
