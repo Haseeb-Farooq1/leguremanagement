@@ -49,20 +49,18 @@ export function TransactionTable({ company }: TransactionTableProps) {
     }
   }, [company.id])
 
-  // Calculate running balances for all transactions
+  // Calculate individual transaction balances (not cumulative)
   const transactionsWithBalance = useMemo(() => {
     // Sort transactions by serial number to ensure correct order
     const sortedTransactions = [...transactions].sort((a, b) => a.serial_number - b.serial_number)
     
-    let runningBalance = 0
-    
     return sortedTransactions.map((transaction): TransactionWithBalance => {
-      // Calculate balance: receipts add, payments subtract
-      runningBalance += (transaction.receipt_amount || 0) - (transaction.payment_amount || 0)
+      // Calculate individual transaction balance: receipts minus payments
+      const individualBalance = (transaction.receipt_amount || 0) - (transaction.payment_amount || 0)
       
       return {
         ...transaction,
-        running_balance: runningBalance
+        running_balance: individualBalance
       }
     })
   }, [transactions])
