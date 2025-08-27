@@ -163,22 +163,6 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 text-sm text-gray-600 space-y-2">
-            <div className="border-t pt-4">
-              <p className="font-semibold mb-2">Demo Accounts:</p>
-              <div className="space-y-1 text-xs">
-                <div>
-                  <strong>Admin:</strong> whitewayint@hotmail.com / legure1230
-                </div>
-                <div>
-                  <strong>Admin:</strong> haseebf793@gmail.com / legure1230
-                </div>
-                <div>
-                  <strong>User:</strong> user1@whiteway.com / user1
-                </div>
-              </div>
-            </div>
-          </div>
         </CardContent>
       </Card>
     </div>
