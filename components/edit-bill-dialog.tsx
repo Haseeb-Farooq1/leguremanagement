@@ -330,7 +330,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
           total_amount: totals.totalAmount,
           advance_amount: totals.advanceAmount,
           balance_amount: totals.balanceAmount,
-          status: data.status || 'draft'
+          status: 'pending_review' // Always set to pending_review when edited so it appears in ledger for approval
         })
         .eq("id", billId)
 

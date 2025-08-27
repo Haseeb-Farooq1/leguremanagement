@@ -124,7 +124,7 @@ export function BillManager() {
     fetchBills()
     toast({
       title: "Success",
-      description: "Bill updated successfully!",
+      description: "Bill updated successfully and sent for approval in ledger!",
     })
   }
 

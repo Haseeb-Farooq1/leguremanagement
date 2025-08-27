@@ -420,7 +420,39 @@ export default function HomePage() {
   useEffect(() => {
     fetchPendingBills()
     fetchReviewBills()
-  }, [fetchPendingBills, fetchReviewBills])
+
+    // Set up real-time subscription for bills table
+    const billsSubscription = supabase
+      .channel('bills-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*', // Listen to all events (INSERT, UPDATE, DELETE)
+          schema: 'public',
+          table: 'bills'
+        },
+        (payload) => {
+          console.log('Bills table change detected:', payload)
+          // Show a toast notification about the update
+          toast({
+            title: "Bill Activity",
+            description: "A bill has been created or updated",
+            duration: 3000,
+          })
+          // Refetch pending bills when any change occurs
+          setTimeout(() => {
+            fetchPendingBills()
+            fetchReviewBills()
+          }, 500) // Small delay to ensure data is committed
+        }
+      )
+      .subscribe()
+
+    // Cleanup subscription on unmount
+    return () => {
+      supabase.removeChannel(billsSubscription)
+    }
+  }, [fetchPendingBills, fetchReviewBills, supabase, toast])
 
   useEffect(() => {
     // When switching to ledger tab, refresh pending bills
