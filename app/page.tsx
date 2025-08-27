@@ -7,11 +7,12 @@ import { useAuth } from "@/hooks/use-auth"
 import { CompanySelector } from "@/components/company-selector"
 import { AddCompanyDialog } from "@/components/add-company-dialog"
 import { BillManager } from "@/components/bill-manager"
+import { AdvanceManager } from "@/components/advance-manager"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User } from "lucide-react"
+import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User, DollarSign } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface PendingBill {
@@ -27,10 +28,23 @@ interface PendingBill {
   action_type: 'new' | 'updated'
 }
 
+interface PendingAdvance {
+  id: string
+  company_id: string
+  company_name: string
+  amount: number
+  date: string
+  description: string | null
+  status: string
+  action_type: 'new' | 'updated'
+}
+
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState("bills")
   const [pendingBills, setPendingBills] = useState<PendingBill[]>([])
   const [reviewBills, setReviewBills] = useState<PendingBill[]>([])
+  const [pendingAdvances, setPendingAdvances] = useState<PendingAdvance[]>([])
+  const [reviewAdvances, setReviewAdvances] = useState<PendingAdvance[]>([])
   const [loading, setLoading] = useState(false)
   const [authChecked, setAuthChecked] = useState(false)
   const { toast } = useToast()
@@ -176,6 +190,129 @@ export default function HomePage() {
       toast({
         title: "Error",
         description: "Failed to fetch bills pending review",
+        variant: "destructive",
+      })
+    }
+  }, [supabase])
+
+  const fetchPendingAdvances = useCallback(async () => {
+    try {
+      console.log("Fetching pending advances...")
+      
+      // Fetch advances that haven't been added to ledger yet (draft status)
+      const { data: advancesData, error: advancesError } = await supabase
+        .from("advances")
+        .select(`
+          id,
+          company_id,
+          amount,
+          date,
+          description,
+          status,
+          company:companies(id, name, location)
+        `)
+        .eq("status", "draft")
+        .order("created_at", { ascending: false })
+
+      if (advancesError) {
+        console.error("Error fetching pending advances:", advancesError)
+        toast({
+          title: "Error",
+          description: "Failed to fetch pending advances",
+          variant: "destructive",
+        })
+        return
+      }
+
+      const pendingAdvancesList: PendingAdvance[] = []
+
+      for (const advance of advancesData || []) {
+        pendingAdvancesList.push({
+          id: advance.id,
+          company_id: advance.company_id,
+          company_name: (advance.company as any).name,
+          amount: advance.amount,
+          date: advance.date,
+          description: advance.description,
+          status: advance.status,
+          action_type: 'new'
+        })
+      }
+
+      setPendingAdvances(pendingAdvancesList)
+      console.log("Pending advances state updated:", pendingAdvancesList)
+
+    } catch (error) {
+      console.error("Error fetching pending advances:", error)
+      toast({
+        title: "Error",
+        description: "Failed to fetch pending advances",
+        variant: "destructive",
+      })
+    }
+  }, [supabase, toast])
+
+  const fetchReviewAdvances = useCallback(async () => {
+    try {
+      console.log("Fetching review advances...")
+      
+      // Fetch advances that are pending review
+      const { data: advancesData, error: advancesError } = await supabase
+        .from("advances")
+        .select(`
+          id,
+          company_id,
+          amount,
+          date,
+          description,
+          status,
+          company:companies(id, name, location)
+        `)
+        .eq("status", "pending_review")
+        .order("updated_at", { ascending: false })
+
+      if (advancesError) {
+        console.error("Error fetching review advances:", advancesError)
+        toast({
+          title: "Error",
+          description: "Failed to fetch advances pending review",
+          variant: "destructive",
+        })
+        return
+      }
+
+      const reviewAdvancesList: PendingAdvance[] = []
+
+      for (const advance of advancesData || []) {
+        // Check if this advance already exists in transactions (updated) or is new
+        const { data: existingTransaction } = await supabase
+          .from("transactions")
+          .select("id")
+          .eq("company_id", advance.company_id)
+          .ilike("description", `%Advance Payment%`)
+
+        const actionType = existingTransaction && existingTransaction.length > 0 ? 'updated' : 'new'
+
+        reviewAdvancesList.push({
+          id: advance.id,
+          company_id: advance.company_id,
+          company_name: (advance.company as any).name,
+          amount: advance.amount,
+          date: advance.date,
+          description: advance.description,
+          status: advance.status,
+          action_type: actionType
+        })
+      }
+
+      setReviewAdvances(reviewAdvancesList)
+      console.log("Review advances state updated:", reviewAdvancesList)
+
+    } catch (error) {
+      console.error("Error fetching review advances:", error)
+      toast({
+        title: "Error",
+        description: "Failed to fetch advances pending review",
         variant: "destructive",
       })
     }
@@ -424,6 +561,216 @@ export default function HomePage() {
     }
   }
 
+  const addAdvancesToLedger = async () => {
+    if (pendingAdvances.length === 0) {
+      toast({
+        title: "No Advances to Add",
+        description: "All advances have been added to the ledger.",
+      })
+      return
+    }
+
+    try {
+      setLoading(true)
+      console.log("Starting to add advances to ledger. Pending advances:", pendingAdvances)
+
+      for (const advance of pendingAdvances) {
+        console.log("Processing advance:", advance)
+        
+        // Get the next serial number for this company
+        const { data: lastTransaction, error: serialError } = await supabase
+          .from("transactions")
+          .select("serial_number")
+          .eq("company_id", advance.company_id)
+          .order("serial_number", { ascending: false })
+          .limit(1)
+
+        if (serialError) {
+          console.error("Error getting serial number:", serialError)
+          throw serialError
+        }
+
+        const nextSerial = lastTransaction && lastTransaction.length > 0 
+          ? lastTransaction[0].serial_number + 1 
+          : 1
+
+        console.log("Next serial number:", nextSerial)
+
+        // Add advance as a transaction to the ledger
+        const transactionData = {
+          company_id: advance.company_id,
+          serial_number: nextSerial,
+          transaction_date: advance.date,
+          description: `Advance Payment - ${advance.description || 'Advance payment received'}`,
+          receipt_amount: 0, // Advances are payments received, so no receipt
+          payment_amount: advance.amount, // This is a payment from client
+        }
+
+        const { error: insertError } = await supabase
+          .from("transactions")
+          .insert(transactionData)
+
+        if (insertError) {
+          console.error("Error inserting transaction:", insertError)
+          throw insertError
+        }
+
+        console.log("Successfully inserted transaction for advance ID:", advance.id)
+
+        // Update advance status to 'sent' since it's now in the ledger
+        const { error: updateError } = await supabase
+          .from("advances")
+          .update({ status: "sent" })
+          .eq("id", advance.id)
+
+        if (updateError) {
+          console.error("Error updating advance status:", updateError)
+          throw updateError
+        }
+
+        console.log("Successfully updated advance status for ID:", advance.id)
+      }
+
+      await fetchPendingAdvances()
+
+      toast({
+        title: "Success",
+        description: `${pendingAdvances.length} advance(s) added to ledger successfully!`,
+      })
+
+    } catch (error: any) {
+      console.error("Error adding advances to ledger:", error)
+      
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to add advances to ledger. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const approveReviewAdvances = async () => {
+    if (reviewAdvances.length === 0) {
+      toast({
+        title: "No Advances to Review",
+        description: "No advances are pending review.",
+      })
+      return
+    }
+
+    try {
+      setLoading(true)
+      console.log("Starting to approve review advances. Advances:", reviewAdvances)
+
+      for (const advance of reviewAdvances) {
+        console.log("Processing review advance:", advance)
+        
+        if (advance.action_type === 'updated') {
+          // Update existing transaction
+          const { data: existingTransaction, error: findError } = await supabase
+            .from("transactions")
+            .select("*")
+            .eq("company_id", advance.company_id)
+            .ilike("description", `%Advance Payment%`)
+            .single()
+
+          if (findError) {
+            console.error("Error finding existing transaction:", findError)
+            throw findError
+          }
+
+          const { error: updateError } = await supabase
+            .from("transactions")
+            .update({
+              transaction_date: advance.date,
+              description: `Advance Payment - ${advance.description || 'Advance payment received'}`,
+              receipt_amount: 0,
+              payment_amount: advance.amount,
+            })
+            .eq("id", existingTransaction.id)
+
+          if (updateError) {
+            console.error("Error updating transaction:", updateError)
+            throw updateError
+          }
+
+          console.log("Successfully updated transaction for advance ID:", advance.id)
+        } else {
+          // Create new transaction
+          const { data: lastTransaction, error: serialError } = await supabase
+            .from("transactions")
+            .select("serial_number")
+            .eq("company_id", advance.company_id)
+            .order("serial_number", { ascending: false })
+            .limit(1)
+
+          if (serialError) {
+            console.error("Error getting serial number:", serialError)
+            throw serialError
+          }
+
+          const nextSerial = lastTransaction && lastTransaction.length > 0 
+            ? lastTransaction[0].serial_number + 1 
+            : 1
+
+          const transactionData = {
+            company_id: advance.company_id,
+            serial_number: nextSerial,
+            transaction_date: advance.date,
+            description: `Advance Payment - ${advance.description || 'Advance payment received'}`,
+            receipt_amount: 0,
+            payment_amount: advance.amount,
+          }
+
+          const { error: insertError } = await supabase
+            .from("transactions")
+            .insert(transactionData)
+
+          if (insertError) {
+            console.error("Error inserting transaction:", insertError)
+            throw insertError
+          }
+
+          console.log("Successfully created transaction for advance ID:", advance.id)
+        }
+
+        // Update advance status to 'sent' since it's now approved and in the ledger
+        const { error: updateError } = await supabase
+          .from("advances")
+          .update({ status: "sent" })
+          .eq("id", advance.id)
+
+        if (updateError) {
+          console.error("Error updating advance status:", updateError)
+          throw updateError
+        }
+
+        console.log("Successfully updated advance status for ID:", advance.id)
+      }
+
+      await fetchReviewAdvances()
+      await fetchPendingAdvances()
+
+      toast({
+        title: "Success",
+        description: `${reviewAdvances.length} advance(s) approved and added to ledger successfully!`,
+      })
+
+    } catch (error: any) {
+      console.error("Error approving review advances:", error)
+      
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to approve advances. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleLogout = async () => {
     try {
       await logout()
@@ -462,6 +809,8 @@ export default function HomePage() {
     if (isAdmin) {
       fetchPendingBills()
       fetchReviewBills()
+      fetchPendingAdvances()
+      fetchReviewAdvances()
     }
 
     // Set up real-time subscription for bills table (only for admin)
@@ -492,20 +841,49 @@ export default function HomePage() {
         )
         .subscribe()
 
+      const advancesSubscription = supabase
+        .channel('advances-changes')
+        .on(
+          'postgres_changes',
+          {
+            event: '*', // Listen to all events (INSERT, UPDATE, DELETE)
+            schema: 'public',
+            table: 'advances'
+          },
+          (payload) => {
+            console.log('Advances table change detected:', payload)
+            // Show a toast notification about the update
+            toast({
+              title: "Advance Activity",
+              description: "An advance payment has been created or updated",
+              duration: 3000,
+            })
+            // Refetch pending advances when any change occurs
+            setTimeout(() => {
+              fetchPendingAdvances()
+              fetchReviewAdvances()
+            }, 500) // Small delay to ensure data is committed
+          }
+        )
+        .subscribe()
+
       // Cleanup subscription on unmount
       return () => {
         supabase.removeChannel(billsSubscription)
+        supabase.removeChannel(advancesSubscription)
       }
     }
-  }, [fetchPendingBills, fetchReviewBills, supabase, toast, isAdmin])
+  }, [fetchPendingBills, fetchReviewBills, fetchPendingAdvances, fetchReviewAdvances, supabase, toast, isAdmin])
 
   useEffect(() => {
     // When switching to ledger tab, refresh pending bills (only for admin)
     if (activeTab === "ledger" && isAdmin) {
       fetchPendingBills()
       fetchReviewBills()
+      fetchPendingAdvances()
+      fetchReviewAdvances()
     }
-  }, [activeTab, fetchPendingBills, fetchReviewBills, isAdmin])
+  }, [activeTab, fetchPendingBills, fetchReviewBills, fetchPendingAdvances, fetchReviewAdvances, isAdmin])
 
   // Show loading spinner while checking auth
   if (authLoading || !authChecked) {
@@ -543,21 +921,21 @@ export default function HomePage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} lg:w-[400px]`}>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-3' : 'grid-cols-1'} lg:w-[600px]`}>
             {isAdmin && (
               <TabsTrigger value="ledger" className="flex items-center gap-2">
                 <FileText className="h-4 w-4" />
                 Ledger Management
-                {(pendingBills.length > 0 || reviewBills.length > 0) && (
+                {(pendingBills.length > 0 || reviewBills.length > 0 || pendingAdvances.length > 0 || reviewAdvances.length > 0) && (
                   <div className="flex gap-1">
-                    {reviewBills.length > 0 && (
+                    {(reviewBills.length > 0 || reviewAdvances.length > 0) && (
                       <Badge variant="default" className="ml-1">
-                        {reviewBills.length}
+                        {reviewBills.length + reviewAdvances.length}
                       </Badge>
                     )}
-                    {pendingBills.length > 0 && (
+                    {(pendingBills.length > 0 || pendingAdvances.length > 0) && (
                       <Badge variant="destructive" className="ml-1">
-                        {pendingBills.length}
+                        {pendingBills.length + pendingAdvances.length}
                       </Badge>
                     )}
                   </div>
@@ -567,6 +945,10 @@ export default function HomePage() {
             <TabsTrigger value="bills" className="flex items-center gap-2">
               <Receipt className="h-4 w-4" />
               Bill Management
+            </TabsTrigger>
+            <TabsTrigger value="advances" className="flex items-center gap-2">
+              <DollarSign className="h-4 w-4" />
+              Advance Payments
             </TabsTrigger>
           </TabsList>
 
@@ -658,6 +1040,92 @@ export default function HomePage() {
               </Card>
             )}
 
+            {/* Review Advances Section */}
+            {reviewAdvances.length > 0 && (
+              <Card className="border-green-200 bg-green-50">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-green-800">
+                    <CheckCircle className="h-5 w-5" />
+                    Advances Pending Review
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <p className="text-green-700">
+                      You have {reviewAdvances.length} advance(s) pending review before adding to the ledger.
+                    </p>
+                    
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {reviewAdvances.map((advance) => (
+                        <div key={advance.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Advance Payment</span>
+                            <Badge variant={advance.action_type === 'new' ? 'default' : 'secondary'} className="text-xs">
+                              {advance.action_type === 'new' ? 'New' : 'Updated'}
+                            </Badge>
+                          </div>
+                          <span className="text-muted-foreground">{advance.company_name}</span>
+                          <span className="font-medium">Rs {advance.amount.toFixed(2)}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <Button 
+                      onClick={approveReviewAdvances}
+                      disabled={loading}
+                      className="w-full flex items-center gap-2"
+                    >
+                      <CheckCircle className="h-4 w-4" />
+                      {loading ? "Approving..." : `Approve & Add ${reviewAdvances.length} Advance(s) to Ledger`}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Pending Advances Notification */}
+            {pendingAdvances.length > 0 && (
+              <Card className="border-purple-200 bg-purple-50">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-purple-800">
+                    <AlertCircle className="h-5 w-5" />
+                    Pending Advances
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <p className="text-purple-700">
+                      You have {pendingAdvances.length} advance(s) that haven't been added to the ledger yet.
+                    </p>
+                    
+                    <div className="space-y-2 max-h-32 overflow-y-auto">
+                      {pendingAdvances.slice(0, 3).map((advance) => (
+                        <div key={advance.id} className="flex justify-between items-center text-sm">
+                          <span className="font-medium">Advance Payment</span>
+                          <span className="text-muted-foreground">{advance.company_name}</span>
+                          <span className="font-medium">Rs {advance.amount.toFixed(2)}</span>
+                        </div>
+                      ))}
+                      {pendingAdvances.length > 3 && (
+                        <div className="text-sm text-muted-foreground text-center">
+                          ... and {pendingAdvances.length - 3} more
+                        </div>
+                      )}
+                    </div>
+
+                    <Button 
+                      onClick={addAdvancesToLedger}
+                      disabled={loading}
+                      className="w-full flex items-center gap-2"
+                    >
+                      <CheckCircle className="h-4 w-4" />
+                      {loading ? "Adding to Ledger..." : `Add ${pendingAdvances.length} Advance(s) to Ledger`}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <Card>
               <CardHeader>
                 <CardTitle>Company Selection</CardTitle>
@@ -671,6 +1139,10 @@ export default function HomePage() {
 
           <TabsContent value="bills" className="space-y-6">
             <BillManager />
+          </TabsContent>
+
+          <TabsContent value="advances" className="space-y-6">
+            <AdvanceManager />
           </TabsContent>
         </Tabs>
       </div>

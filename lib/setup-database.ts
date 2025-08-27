@@ -86,6 +86,33 @@ async function createBillsTables() {
         DROP TRIGGER IF EXISTS update_bills_updated_at ON public.bills;
         CREATE TRIGGER update_bills_updated_at BEFORE UPDATE ON public.bills
             FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+        -- Create advances table to store advance payment information
+        CREATE TABLE IF NOT EXISTS public.advances (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+          
+          -- Advance Information
+          advance_no TEXT NOT NULL UNIQUE,
+          date DATE NOT NULL,
+          amount DECIMAL(12,2) DEFAULT 0,
+          description TEXT,
+          
+          -- Status and Metadata
+          status TEXT DEFAULT 'draft',
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+          updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+        );
+
+        -- Create indexes for advances table
+        CREATE INDEX IF NOT EXISTS idx_advances_company_id ON public.advances(company_id);
+        CREATE INDEX IF NOT EXISTS idx_advances_advance_no ON public.advances(advance_no);
+        CREATE INDEX IF NOT EXISTS idx_advances_date ON public.advances(date);
+
+        -- Create trigger for auto-updating timestamps on advances
+        DROP TRIGGER IF EXISTS update_advances_updated_at ON public.advances;
+        CREATE TRIGGER update_advances_updated_at BEFORE UPDATE ON public.advances
+            FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
       `
     })
 
@@ -126,6 +153,18 @@ async function createBillsTables() {
           paid_by_us DECIMAL(12,2) DEFAULT 0,
           sort_order INTEGER DEFAULT 0,
           created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+        )`,
+
+        `CREATE TABLE IF NOT EXISTS public.advances (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          company_id UUID NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,
+          advance_no TEXT NOT NULL UNIQUE,
+          date DATE NOT NULL,
+          amount DECIMAL(12,2) DEFAULT 0,
+          description TEXT,
+          status TEXT DEFAULT 'draft',
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+          updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
         )`
       ]
 
