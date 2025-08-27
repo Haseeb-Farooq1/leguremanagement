@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { useAuth } from "@/hooks/use-auth"
 import { CompanySelector } from "@/components/company-selector"
 import { AddCompanyDialog } from "@/components/add-company-dialog"
 import { BillManager } from "@/components/bill-manager"
@@ -10,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Receipt, Settings, CheckCircle, AlertCircle } from "lucide-react"
+import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface PendingBill {
@@ -27,12 +28,18 @@ interface PendingBill {
 }
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState("ledger")
+  const [activeTab, setActiveTab] = useState("bills")
   const [pendingBills, setPendingBills] = useState<PendingBill[]>([])
   const [reviewBills, setReviewBills] = useState<PendingBill[]>([])
   const [loading, setLoading] = useState(false)
+  const [authChecked, setAuthChecked] = useState(false)
   const { toast } = useToast()
+  const { user, loading: authLoading, logout } = useAuth()
+  const router = useRouter()
   const supabase = createClient()
+
+  // Check if user is admin based on email
+  const isAdmin = user && (user.email === "haseebf793@gmail.com" || user.email === "whitewayint@hotmail.com")
 
   const fetchPendingBills = useCallback(async () => {
     try {
@@ -417,94 +424,154 @@ export default function HomePage() {
     }
   }
 
-  useEffect(() => {
-    fetchPendingBills()
-    fetchReviewBills()
-
-    // Set up real-time subscription for bills table
-    const billsSubscription = supabase
-      .channel('bills-changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*', // Listen to all events (INSERT, UPDATE, DELETE)
-          schema: 'public',
-          table: 'bills'
-        },
-        (payload) => {
-          console.log('Bills table change detected:', payload)
-          // Show a toast notification about the update
-          toast({
-            title: "Bill Activity",
-            description: "A bill has been created or updated",
-            duration: 3000,
-          })
-          // Refetch pending bills when any change occurs
-          setTimeout(() => {
-            fetchPendingBills()
-            fetchReviewBills()
-          }, 500) // Small delay to ensure data is committed
-        }
-      )
-      .subscribe()
-
-    // Cleanup subscription on unmount
-    return () => {
-      supabase.removeChannel(billsSubscription)
+  const handleLogout = async () => {
+    try {
+      await logout()
+      toast({
+        title: "Logged out successfully",
+        description: "See you next time!",
+      })
+      router.push("/login")
+    } catch (error) {
+      console.error("Logout error:", error)
+      toast({
+        title: "Logout failed",
+        description: "Please try again.",
+        variant: "destructive",
+      })
     }
-  }, [fetchPendingBills, fetchReviewBills, supabase, toast])
+  }
+
+  // Authentication check - must be first useEffect to maintain hook order
+  useEffect(() => {
+    if (!authLoading && !authChecked) {
+      setAuthChecked(true)
+      if (!user) {
+        router.replace("/login")
+        return
+      }
+      // Set default tab based on admin status
+      if (isAdmin) {
+        setActiveTab("ledger")
+      }
+    }
+  }, [user, authLoading, router, authChecked, isAdmin])
 
   useEffect(() => {
-    // When switching to ledger tab, refresh pending bills
-    if (activeTab === "ledger") {
+    // Only fetch for admin users
+    if (isAdmin) {
       fetchPendingBills()
       fetchReviewBills()
     }
-  }, [activeTab, fetchPendingBills, fetchReviewBills])
+
+    // Set up real-time subscription for bills table (only for admin)
+    if (isAdmin) {
+      const billsSubscription = supabase
+        .channel('bills-changes')
+        .on(
+          'postgres_changes',
+          {
+            event: '*', // Listen to all events (INSERT, UPDATE, DELETE)
+            schema: 'public',
+            table: 'bills'
+          },
+          (payload) => {
+            console.log('Bills table change detected:', payload)
+            // Show a toast notification about the update
+            toast({
+              title: "Bill Activity",
+              description: "A bill has been created or updated",
+              duration: 3000,
+            })
+            // Refetch pending bills when any change occurs
+            setTimeout(() => {
+              fetchPendingBills()
+              fetchReviewBills()
+            }, 500) // Small delay to ensure data is committed
+          }
+        )
+        .subscribe()
+
+      // Cleanup subscription on unmount
+      return () => {
+        supabase.removeChannel(billsSubscription)
+      }
+    }
+  }, [fetchPendingBills, fetchReviewBills, supabase, toast, isAdmin])
+
+  useEffect(() => {
+    // When switching to ledger tab, refresh pending bills (only for admin)
+    if (activeTab === "ledger" && isAdmin) {
+      fetchPendingBills()
+      fetchReviewBills()
+    }
+  }, [activeTab, fetchPendingBills, fetchReviewBills, isAdmin])
+
+  // Show loading spinner while checking auth
+  if (authLoading || !authChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
+      </div>
+    )
+  }
+
+  // Don't render anything if not authenticated
+  if (!user) {
+    return null
+  }
 
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto p-6">
         <div className="mb-8 flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">White Way </h1>
+            <h1 className="text-3xl font-bold text-foreground mb-2">White Way</h1>
             <p className="text-muted-foreground">Managing ledger and bills for companies</p>
           </div>
-          <Link href="/setup">
-            <Button variant="outline" className="flex items-center gap-2">
-              <Settings className="h-4 w-4" />
-              Database Setup
+          <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-2 text-sm text-gray-600">
+              <User className="h-4 w-4" />
+              <span>{user.name}</span>
+              <Badge variant="secondary">{user.role}</Badge>
+            </div>
+            <Button variant="outline" onClick={handleLogout}>
+              <LogOut className="h-4 w-4 mr-2" />
+              Logout
             </Button>
-          </Link>
+          </div>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 lg:w-[400px]">
-            <TabsTrigger value="ledger" className="flex items-center gap-2">
-              <FileText className="h-4 w-4" />
-              Ledger Management
-              {(pendingBills.length > 0 || reviewBills.length > 0) && (
-                <div className="flex gap-1">
-                  {reviewBills.length > 0 && (
-                    <Badge variant="default" className="ml-1">
-                      {reviewBills.length}
-                    </Badge>
-                  )}
-                  {pendingBills.length > 0 && (
-                    <Badge variant="destructive" className="ml-1">
-                      {pendingBills.length}
-                    </Badge>
-                  )}
-                </div>
-              )}
-            </TabsTrigger>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} lg:w-[400px]`}>
+            {isAdmin && (
+              <TabsTrigger value="ledger" className="flex items-center gap-2">
+                <FileText className="h-4 w-4" />
+                Ledger Management
+                {(pendingBills.length > 0 || reviewBills.length > 0) && (
+                  <div className="flex gap-1">
+                    {reviewBills.length > 0 && (
+                      <Badge variant="default" className="ml-1">
+                        {reviewBills.length}
+                      </Badge>
+                    )}
+                    {pendingBills.length > 0 && (
+                      <Badge variant="destructive" className="ml-1">
+                        {pendingBills.length}
+                      </Badge>
+                    )}
+                  </div>
+                )}
+              </TabsTrigger>
+            )}
             <TabsTrigger value="bills" className="flex items-center gap-2">
               <Receipt className="h-4 w-4" />
               Bill Management
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="ledger" className="space-y-6">
+          {isAdmin && (
+            <TabsContent value="ledger" className="space-y-6">
             {/* Review Bills Section */}
             {reviewBills.length > 0 && (
               <Card className="border-blue-200 bg-blue-50">
@@ -600,6 +667,7 @@ export default function HomePage() {
               </CardContent>
             </Card>
           </TabsContent>
+          )}
 
           <TabsContent value="bills" className="space-y-6">
             <BillManager />
