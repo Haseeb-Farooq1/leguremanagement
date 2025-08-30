@@ -302,7 +302,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
             : selectedCompany.service_charges_lhr
           
           const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
-          const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
+          const salesTaxType = `Sales Tax ${salesTaxRate}%`
           
           setExpenses(currentExpenses => {
             let newExpenses = [...currentExpenses]
@@ -419,7 +419,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
       
       if (selectedCompany && city) {
         const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
-        const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
+        const salesTaxType = `Sales Tax ${salesTaxRate}%`
         const serviceCharges = city === "KAR" 
           ? selectedCompany.service_charges_kar 
           : selectedCompany.service_charges_lhr

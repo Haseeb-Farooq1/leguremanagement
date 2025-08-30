@@ -142,21 +142,8 @@ export function PrintableBill({ bill }: PrintableBillProps) {
       <div className="print-bill-content">
         <div className="bill-container">
           {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <div style={{ flex: 1 }}></div>
-            <h1 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0', flex: 1, textAlign: 'center' }}>BILL</h1>
-            <div style={{ 
-              flex: 1, 
-              textAlign: 'right',
-              fontSize: '12px', 
-              fontWeight: 'bold',
-              padding: '4px 8px',
-              border: '2px solid #000',
-              backgroundColor: '#f0f0f0',
-              display: 'inline-block'
-            }}>
-              {(bill.city === 'KAR' || bill.city === null) ? 'KARACHI' : 'LAHORE'}
-            </div>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginBottom: '20px' }}>
+            <h1 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0', textAlign: 'center' }}>BILL</h1>
           </div>
 
           {/* Company Info */}
@@ -183,8 +170,6 @@ export function PrintableBill({ bill }: PrintableBillProps) {
                 <td style={{ width: '12%' }}>{bill.in_class || 'HC'}</td>
                 <td className="font-bold bg-gray" style={{ width: '15%' }}>BILL NO:</td>
                 <td style={{ width: '12%' }}>{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
-                <td className="font-bold bg-gray" style={{ width: '12%', backgroundColor: '#e0e0e0' }}>LOCATION:</td>
-                <td style={{ width: '12%', fontWeight: 'bold', backgroundColor: '#f5f5f5' }}>{(bill.city === 'KAR' || bill.city === null) ? 'KARACHI' : 'LAHORE'}</td>
                 <td className="font-bold bg-gray" style={{ width: '10%' }}>DATE</td>
                 <td style={{ width: '15%' }}>{formatDate(bill.date)}</td>
               </tr>
@@ -193,31 +178,31 @@ export function PrintableBill({ bill }: PrintableBillProps) {
                 <td>{bill.your_ref || '3772.00'}</td>
                 <td className="font-bold bg-gray">YOUR REF:</td>
                 <td>IMP-LI</td>
-                <td className="font-bold bg-gray" colSpan={2}>DATE</td>
-                <td colSpan={2}>{formatDate(bill.date)}</td>
+                <td className="font-bold bg-gray">DATE</td>
+                <td>{formatDate(bill.date)}</td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">PKGS</td>
                 <td>{bill.pkgs || 1}</td>
                 <td className="font-bold bg-gray">GD NO:</td>
                 <td>{bill.gd_no || 'LPFLHC-5101'}</td>
-                <td className="font-bold bg-gray" colSpan={2}>DATE</td>
-                <td colSpan={2}>{bill.date_gd ? formatDate(bill.date_gd) : formatDate(bill.date)}</td>
+                <td className="font-bold bg-gray">DATE</td>
+                <td>{bill.date_gd ? formatDate(bill.date_gd) : formatDate(bill.date)}</td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">G.W</td>
                 <td>{bill.gw ? `${bill.gw} KG` : '1.16 KG'}</td>
                 <td className="font-bold bg-gray">L/C NO:</td>
                 <td>{bill.lc_no || ''}</td>
-                <td colSpan={4}></td>
+                <td colSpan={2}></td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">Description</td>
                 <td>{bill.description || 'Protection Window'}</td>
                 <td className="font-bold bg-gray">MAWB NO:</td>
                 <td>{bill.mawb_no || '155-0708-7916'}</td>
-                <td className="font-bold bg-gray" colSpan={2}>HAWB NO.</td>
-                <td colSpan={2}>{bill.hawb_no || '4604265503'}</td>
+                <td className="font-bold bg-gray">HAWB NO.</td>
+                <td>{bill.hawb_no || '4604265503'}</td>
               </tr>
             </tbody>
           </table>

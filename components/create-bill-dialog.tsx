@@ -183,7 +183,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
           
           const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
           console.log("Service charges:", serviceCharges, "Sales tax rate:", salesTaxRate) // Debug log
-          const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
+          const salesTaxType = `Sales Tax ${salesTaxRate}%`
           
           setExpenses(currentExpenses => {
             let newExpenses = [...currentExpenses]
@@ -278,7 +278,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               : selectedCompany.service_charges_lhr
             
             const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
-            const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
+            const salesTaxType = `Sales Tax ${salesTaxRate}%`
             
             let newExpenses = [...currentExpenses]
             
@@ -393,7 +393,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       
       if (selectedCompany && city) {
         const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
-        const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
+        const salesTaxType = `Sales Tax ${salesTaxRate}%`
         const serviceCharges = city === "KAR" 
           ? selectedCompany.service_charges_kar 
           : selectedCompany.service_charges_lhr
