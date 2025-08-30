@@ -30,6 +30,7 @@ interface BillExpense {
 interface Bill {
   id: string
   company_id: string
+  city: string
   bill_no: string
   date: string
   in_class: string | null
@@ -235,7 +236,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
               </tr>
               <tr>
                 <td className="border border-black p-2"></td>
-                <td className="border border-black p-2">{bill.company.location || 'LAHORE'}</td>
+                <td className="border border-black p-2">{bill.city === 'KAR' ? 'KARACHI' : 'LAHORE'}</td>
                 <td className="border border-black p-2"></td>
               </tr>
             </tbody>

@@ -21,6 +21,7 @@ interface CompanySummary {
   id: string
   name: string
   location: string | null
+  billLocation: string | null
   totalBills: number
   totalBillAmount: number
   totalAdvances: number
@@ -61,8 +62,9 @@ export function ClientsSummaryReport() {
         // Fetch bills for this company
         const { data: billsData, error: billsError } = await supabase
           .from("bills")
-          .select("total_amount, balance_amount, advance_amount, date")
+          .select("total_amount, balance_amount, advance_amount, date, city")
           .eq("company_id", company.id)
+          .order("date", { ascending: false })
 
         if (billsError) {
           console.error("Error fetching bills for company:", company.id, billsError)
@@ -88,10 +90,13 @@ export function ClientsSummaryReport() {
         const totalBalance = billsData?.reduce((sum, bill) => sum + bill.balance_amount, 0) || 0
         const totalReceived = totalBillAmount - totalBalance
 
-        // Get latest dates
+        // Get latest dates and bill location
         const lastBillDate = billsData && billsData.length > 0 
           ? billsData.reduce((latest, bill) => new Date(bill.date) > new Date(latest) ? bill.date : latest, billsData[0].date)
           : null
+
+        // Get the most recent bill's city (since bills are ordered by date desc, first one is most recent)
+        const mostRecentBillLocation = billsData && billsData.length > 0 ? billsData[0].city : null
 
         const lastAdvanceDate = advancesData && advancesData.length > 0
           ? advancesData.reduce((latest, advance) => new Date(advance.date) > new Date(latest) ? advance.date : latest, advancesData[0].date)
@@ -101,6 +106,7 @@ export function ClientsSummaryReport() {
           id: company.id,
           name: company.name,
           location: company.location,
+          billLocation: mostRecentBillLocation,
           totalBills: billsData?.length || 0,
           totalBillAmount,
           totalAdvances,
@@ -130,7 +136,8 @@ export function ClientsSummaryReport() {
     
     return companies.filter(company =>
       company.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (company.location && company.location.toLowerCase().includes(searchTerm.toLowerCase()))
+      (company.location && company.location.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (company.billLocation && company.billLocation.toLowerCase().includes(searchTerm.toLowerCase()))
     )
   }, [companies, searchTerm])
 
@@ -356,7 +363,7 @@ export function ClientsSummaryReport() {
       <div className="relative print-hide">
         <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search clients by name or location..."
+          placeholder="Search clients by name or bill location..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="pl-10"
@@ -390,9 +397,9 @@ export function ClientsSummaryReport() {
                       <TableCell className="text-center font-medium">{index + 1}</TableCell>
                       <TableCell className="font-medium">{company.name}</TableCell>
                       <TableCell>
-                        {company.location && (
+                        {company.billLocation && (
                           <Badge variant="outline" className="text-xs">
-                            {company.location}
+                            {company.billLocation}
                           </Badge>
                         )}
                       </TableCell>
