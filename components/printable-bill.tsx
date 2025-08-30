@@ -20,7 +20,6 @@ interface BillExpense {
 interface Bill {
   id: string
   company_id: string
-  city: string
   bill_no: string
   date: string
   in_class: string | null
@@ -156,7 +155,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
               </tr>
               <tr>
                 <td></td>
-                <td>{bill.city === 'KAR' ? 'KARACHI' : 'LAHORE'}</td>
+                <td>{bill.company.location || 'LAHORE'}</td>
                 <td></td>
               </tr>
             </tbody>

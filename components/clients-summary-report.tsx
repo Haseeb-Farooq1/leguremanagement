@@ -14,8 +14,9 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
-import { Loader2, Search, TrendingUp, TrendingDown, DollarSign, FileText } from "lucide-react"
+import { Loader2, Search, TrendingUp, TrendingDown, DollarSign, FileText, Trash2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { DeleteCompanyDialog } from "./delete-company-dialog"
 
 interface CompanySummary {
   id: string
@@ -35,6 +36,9 @@ export function ClientsSummaryReport() {
   const [companies, setCompanies] = useState<CompanySummary[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
+  const [deleteCompanyId, setDeleteCompanyId] = useState<string | null>(null)
+  const [deleteCompanyName, setDeleteCompanyName] = useState("")
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const { toast } = useToast()
   const supabase = createClient()
 
@@ -168,6 +172,18 @@ export function ClientsSummaryReport() {
       month: "2-digit", 
       year: "numeric"
     })
+  }
+
+  const handleDeleteCompany = (companyId: string, companyName: string) => {
+    setDeleteCompanyId(companyId)
+    setDeleteCompanyName(companyName)
+    setShowDeleteDialog(true)
+  }
+
+  const handleDeleteSuccess = () => {
+    fetchCompanySummary()
+    setDeleteCompanyId(null)
+    setDeleteCompanyName("")
   }
 
   if (loading) {
@@ -389,6 +405,7 @@ export function ClientsSummaryReport() {
                     <TableHead className="text-right">Received</TableHead>
                     <TableHead className="text-right">Outstanding</TableHead>
                     <TableHead className="text-center">Last Bill</TableHead>
+                    <TableHead className="text-center print-hide">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -397,9 +414,9 @@ export function ClientsSummaryReport() {
                       <TableCell className="text-center font-medium">{index + 1}</TableCell>
                       <TableCell className="font-medium">{company.name}</TableCell>
                       <TableCell>
-                        {company.billLocation && (
+                        {company.location && (
                           <Badge variant="outline" className="text-xs">
-                            {company.billLocation}
+                            {company.location}
                           </Badge>
                         )}
                       </TableCell>
@@ -419,6 +436,16 @@ export function ClientsSummaryReport() {
                       <TableCell className="text-center">
                         {formatDate(company.lastBillDate)}
                       </TableCell>
+                      <TableCell className="text-center print-hide">
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => handleDeleteCompany(company.id, company.name)}
+                          className="h-8 w-8 p-0"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -430,6 +457,14 @@ export function ClientsSummaryReport() {
           )}
         </CardContent>
       </Card>
+
+      <DeleteCompanyDialog
+        companyId={deleteCompanyId}
+        companyName={deleteCompanyName}
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        onSuccess={handleDeleteSuccess}
+      />
     </div>
   )
 }
