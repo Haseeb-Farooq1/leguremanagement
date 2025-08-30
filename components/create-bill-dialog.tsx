@@ -171,26 +171,33 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       const city = value.city
       
       // Only update if both company and city are selected and we have companies data
-      if (companyId && city && companies.length > 0) {
+      // Also check if the change is specifically to company_id or city fields
+      if (companyId && city && companies.length > 0 && (name === 'company_id' || name === 'city')) {
+        console.log("Auto-adding service charges and sales tax for:", companyId, city) // Debug log
         const selectedCompany = companies.find(c => c.id === companyId)
         if (selectedCompany) {
+          console.log("Selected company:", selectedCompany) // Debug log
           const serviceCharges = city === "KAR" 
             ? selectedCompany.service_charges_kar 
             : selectedCompany.service_charges_lhr
           
           const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
+          console.log("Service charges:", serviceCharges, "Sales tax rate:", salesTaxRate) // Debug log
           const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
           
           setExpenses(currentExpenses => {
             let newExpenses = [...currentExpenses]
             let hasUpdates = false
             
-            // Update or add service charges
-            const serviceChargesIndex = newExpenses.findIndex(expense => 
-              expense.expense_type === SERVICE_CHARGES_LABEL ||
-              expense.expense_type === "Services charges" ||
-              expense.expense_type === "Service charges"
-            )
+            // Find and update service charges with more comprehensive matching
+            const serviceChargesIndex = newExpenses.findIndex(expense => {
+              const expenseType = expense.expense_type.toLowerCase()
+              return expenseType.includes("service charges") || 
+                     expenseType.includes("services charges") ||
+                     expense.expense_type === SERVICE_CHARGES_LABEL ||
+                     expense.expense_type === "Services charges" ||
+                     expense.expense_type === "Service charges"
+            })
             
             if (serviceChargesIndex !== -1) {
               // Update existing service charges
@@ -201,8 +208,8 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                 paid_by_us: serviceCharges.toString()
               }
               hasUpdates = true
-            } else if (serviceCharges > 0) {
-              // Add new service charges
+            } else {
+              // Add new service charges (even if 0)
               newExpenses.push({
                 id: Date.now().toString(),
                 expense_type: SERVICE_CHARGES_LABEL,
@@ -214,34 +221,37 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               hasUpdates = true
             }
             
-            // Update or add sales tax
-            const salesTaxIndex = newExpenses.findIndex(expense => 
-              expense.expense_type.includes("Sales Tax")
-            )
-            
-            const salesTaxAmount = (serviceCharges * salesTaxRate / 100).toString()
-            
-            if (salesTaxIndex !== -1) {
-              // Update existing sales tax
-              newExpenses[salesTaxIndex] = {
-                ...newExpenses[salesTaxIndex],
-                expense_type: salesTaxType,
-                paid_by_party: "0",
-                paid_by_us: salesTaxAmount
+            // Remove ALL existing sales tax entries to prevent duplicates
+            const salesTaxIndicesToRemove = []
+            for (let i = 0; i < newExpenses.length; i++) {
+              const expenseType = newExpenses[i].expense_type.toLowerCase()
+              if (expenseType.includes("sales tax") || 
+                  expenseType.includes("salestax") ||
+                  (expenseType.includes("tax") && 
+                   (expenseType.includes("karachi") || expenseType.includes("lahore") || expenseType.includes("%")))) {
+                salesTaxIndicesToRemove.push(i)
               }
-              hasUpdates = true
-            } else if (serviceCharges > 0) {
-              // Add new sales tax
-              newExpenses.push({
-                id: (Date.now() + 1).toString(),
-                expense_type: salesTaxType,
-                paid_by_party: "0",
-                paid_by_us: salesTaxAmount,
-                is_manual: false,
-                manual_type: ""
+            }
+            
+            // Remove sales tax entries in reverse order to maintain correct indices
+            if (salesTaxIndicesToRemove.length > 0) {
+              salesTaxIndicesToRemove.reverse().forEach(index => {
+                newExpenses.splice(index, 1)
               })
               hasUpdates = true
             }
+            
+            // Add the new sales tax entry for the current location
+            const salesTaxAmount = (serviceCharges * salesTaxRate / 100).toString()
+            newExpenses.push({
+              id: (Date.now() + 1).toString(),
+              expense_type: salesTaxType,
+              paid_by_party: "0",
+              paid_by_us: salesTaxAmount,
+              is_manual: false,
+              manual_type: ""
+            })
+            hasUpdates = true
             
             return hasUpdates ? newExpenses : currentExpenses
           })
@@ -250,7 +260,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
     })
 
     return () => subscription.unsubscribe()
-  }, [form])
+  }, [form, companies])
 
   // Separate effect for initial load when companies data becomes available
   useEffect(() => {
@@ -272,29 +282,28 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
             
             let newExpenses = [...currentExpenses]
             
-            if (serviceCharges > 0) {
-              // Add service charges
-              newExpenses.push({
-                id: Date.now().toString(),
-                expense_type: SERVICE_CHARGES_LABEL,
-                paid_by_party: "0",
-                paid_by_us: serviceCharges.toString(),
-                is_manual: false,
-                manual_type: ""
-              })
-              
-              // Add sales tax
-              newExpenses.push({
-                id: (Date.now() + 1).toString(),
-                expense_type: salesTaxType,
-                paid_by_party: "0",
-                paid_by_us: (serviceCharges * salesTaxRate / 100).toString(),
-                is_manual: false,
-                manual_type: ""
-              })
-              
-              return newExpenses
-            }
+            // Always add service charges and sales tax (even if 0)
+            // Add service charges
+            newExpenses.push({
+              id: Date.now().toString(),
+              expense_type: SERVICE_CHARGES_LABEL,
+              paid_by_party: "0",
+              paid_by_us: serviceCharges.toString(),
+              is_manual: false,
+              manual_type: ""
+            })
+            
+            // Add sales tax
+            newExpenses.push({
+              id: (Date.now() + 1).toString(),
+              expense_type: salesTaxType,
+              paid_by_party: "0",
+              paid_by_us: (serviceCharges * salesTaxRate / 100).toString(),
+              is_manual: false,
+              manual_type: ""
+            })
+            
+            return newExpenses
           }
         }
         return currentExpenses

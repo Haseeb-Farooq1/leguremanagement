@@ -67,6 +67,9 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
   useEffect(() => {
     if (open && billId) {
       fetchBill()
+    } else if (!open) {
+      // Clear bill data when dialog is closed to prevent stale data
+      setBill(null)
     }
   }, [open, billId])
 
@@ -206,7 +209,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl max-h-[95vh] overflow-y-auto">
+      <DialogContent className="max-w-7xl max-h-[95vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center justify-between">
             <DialogTitle>View Bill - {bill.bill_no}</DialogTitle>
@@ -310,7 +313,9 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
               </tr>
             </thead>
             <tbody>
-              {bill.bill_expenses.map((expense) => (
+              {bill.bill_expenses
+                .sort((a, b) => a.sort_order - b.sort_order)
+                .map((expense) => (
                 <tr key={expense.id}>
                   <td className="border border-black p-2">{expense.expense_type}</td>
                   <td className="border border-black p-2 text-right">
