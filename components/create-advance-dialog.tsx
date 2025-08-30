@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogOverlay,
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
@@ -147,6 +148,7 @@ export function CreateAdvanceDialog({ open, onOpenChange, onSuccess }: CreateAdv
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogOverlay />
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>Create New Advance Payment</DialogTitle>

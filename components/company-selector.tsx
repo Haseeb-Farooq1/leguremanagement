@@ -28,7 +28,8 @@ export function CompanySelector() {
 
   const fetchCompanies = useCallback(async () => {
     try {
-      if (!refreshing) setLoading(true)
+      const wasRefreshing = refreshing
+      if (!wasRefreshing) setLoading(true)
       setRefreshing(true)
       
       console.log("Fetching companies...")
@@ -51,11 +52,6 @@ export function CompanySelector() {
       console.log(`Fetched ${data?.length || 0} companies`)
       setCompanies(data || [])
       
-      // If a company was selected but no longer exists, clear the selection
-      if (selectedCompany && data && !data.find(c => c.id === selectedCompany.id)) {
-        setSelectedCompany(null)
-      }
-
     } catch (error) {
       console.error("Error:", error)
       toast({
@@ -67,11 +63,18 @@ export function CompanySelector() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [supabase, selectedCompany, refreshing, toast])
+  }, [supabase])
+
+  // Handle cleanup of selected company when companies list changes
+  useEffect(() => {
+    if (selectedCompany && companies.length > 0 && !companies.find(c => c.id === selectedCompany.id)) {
+      setSelectedCompany(null)
+    }
+  }, [companies, selectedCompany])
 
   useEffect(() => {
     fetchCompanies()
-  }, []) // Remove fetchCompanies from dependencies to avoid infinite loop
+  }, [fetchCompanies])
 
   const handleCompanySelect = (companyId: string) => {
     const company = companies.find((c) => c.id === companyId)

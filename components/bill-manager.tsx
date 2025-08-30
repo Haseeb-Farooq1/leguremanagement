@@ -95,7 +95,7 @@ export function BillManager() {
     } finally {
       setLoading(false)
     }
-  }, [supabase, toast])
+  }, [supabase])
 
   useEffect(() => {
     fetchBills()

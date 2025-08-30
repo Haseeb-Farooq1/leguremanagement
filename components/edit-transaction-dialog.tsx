@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogOverlay,
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -139,6 +140,7 @@ export function EditTransactionDialog({ transaction, company, onSuccess, onClose
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
+      <DialogOverlay />
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -220,3 +222,4 @@ export function EditTransactionDialog({ transaction, company, onSuccess, onClose
     </Dialog>
   )
 }
+

@@ -252,7 +252,7 @@ export default function HomePage() {
         variant: "destructive",
       })
     }
-  }, [supabase, toast])
+  }, [supabase])
 
   const fetchReviewAdvances = useCallback(async () => {
     try {

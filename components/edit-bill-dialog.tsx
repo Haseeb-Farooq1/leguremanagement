@@ -272,8 +272,8 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
       const companyId = value.company_id
       const city = value.city
       
-      // Only update if both company and city are selected and we have companies and expenses data
-      if (companyId && city && companies.length > 0 && expenses.length > 0) {
+      // Only update if both company and city are selected and we have companies data
+      if (companyId && city && companies.length > 0) {
         const selectedCompany = companies.find(c => c.id === companyId)
         if (selectedCompany) {
           const serviceCharges = city === "KAR" 
@@ -283,50 +283,50 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
           const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
           const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
           
-          let newExpenses = [...expenses]
-          let hasUpdates = false
-          
-          // Update service charges if exists
-          const serviceChargesIndex = newExpenses.findIndex(expense => 
-            expense.expense_type === "Service charges" ||
-            expense.expense_type === "Services charges"
-          )
-          
-          if (serviceChargesIndex !== -1) {
-            newExpenses[serviceChargesIndex] = {
-              ...newExpenses[serviceChargesIndex],
-              expense_type: "Services charges",
-              paid_by_party: "0",
-              paid_by_us: serviceCharges.toString()
+          setExpenses(currentExpenses => {
+            let newExpenses = [...currentExpenses]
+            let hasUpdates = false
+            
+            // Update service charges if exists
+            const serviceChargesIndex = newExpenses.findIndex(expense => 
+              expense.expense_type === "Service charges" ||
+              expense.expense_type === "Services charges"
+            )
+            
+            if (serviceChargesIndex !== -1) {
+              newExpenses[serviceChargesIndex] = {
+                ...newExpenses[serviceChargesIndex],
+                expense_type: "Services charges",
+                paid_by_party: "0",
+                paid_by_us: serviceCharges.toString()
+              }
+              hasUpdates = true
             }
-            hasUpdates = true
-          }
-          
-          // Update sales tax if exists
-          const salesTaxIndex = newExpenses.findIndex(expense => 
-            expense.expense_type.includes("Sales Tax")
-          )
-          
-          if (salesTaxIndex !== -1) {
-            const salesTaxAmount = (serviceCharges * salesTaxRate / 100).toString()
-            newExpenses[salesTaxIndex] = {
-              ...newExpenses[salesTaxIndex],
-              expense_type: salesTaxType,
-              paid_by_party: "0",
-              paid_by_us: salesTaxAmount
+            
+            // Update sales tax if exists
+            const salesTaxIndex = newExpenses.findIndex(expense => 
+              expense.expense_type.includes("Sales Tax")
+            )
+            
+            if (salesTaxIndex !== -1) {
+              const salesTaxAmount = (serviceCharges * salesTaxRate / 100).toString()
+              newExpenses[salesTaxIndex] = {
+                ...newExpenses[salesTaxIndex],
+                expense_type: salesTaxType,
+                paid_by_party: "0",
+                paid_by_us: salesTaxAmount
+              }
+              hasUpdates = true
             }
-            hasUpdates = true
-          }
-          
-          if (hasUpdates) {
-            setExpenses(newExpenses)
-          }
+            
+            return hasUpdates ? newExpenses : currentExpenses
+          })
         }
       }
     })
 
     return () => subscription.unsubscribe()
-  }, [form, companies, expenses])
+  }, [form])
 
   const addExpenseItem = () => {
     // Find service charges and sales tax items

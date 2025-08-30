@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogOverlay,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
@@ -165,6 +166,7 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
           Add Company
         </Button>
       </DialogTrigger>
+      <DialogOverlay />
       <DialogContent className="sm:max-w-[450px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
