@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils"
 
 const billSchema = z.object({
   company_id: z.string().min(1, "Please select a company"),
+  city: z.enum(["KAR", "LHR"], { required_error: "Please select a city" }),
   bill_no: z.string().min(1, "Bill number is required"),
   date: z.date({
     required_error: "Bill date is required",
@@ -63,6 +64,8 @@ interface Company {
   id: string
   name: string
   location: string | null
+  service_charges_kar: number
+  service_charges_lhr: number
 }
 
 interface ExpenseItem {
@@ -80,6 +83,10 @@ interface CreateBillDialogProps {
   onSuccess: () => void
 }
 
+// Use a single canonical label for service charges so the auto-added expense
+// matches an existing SelectItem and appears pre-selected.
+const SERVICE_CHARGES_LABEL = "Service charges"
+
 const defaultExpenseTypes = [
   "Custom duty as per GD Rs",
   "PRA duty as per receipt Rs", 
@@ -95,7 +102,7 @@ const defaultExpenseTypes = [
   "MISC as per contract",
   "Appraisment charges",
   "Bank Gurrantti charges as approved DC HOLD",
-  "Services charges",
+  SERVICE_CHARGES_LABEL,
   "Sales Tax 16% at Rs.1000/-"
 ]
 
@@ -113,6 +120,8 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
   const form = useForm<BillFormValues>({
     resolver: zodResolver(billSchema),
     defaultValues: {
+      company_id: "",
+      city: "KAR",
       bill_no: "",
       date: new Date(),
       in_class: "",
@@ -134,11 +143,47 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
     }
   }, [open])
 
+  // Auto-populate service charges when company or city changes
+  useEffect(() => {
+    const companyId = form.watch("company_id")
+    const city = form.watch("city")
+    
+    if (companyId && city) {
+      const selectedCompany = companies.find(c => c.id === companyId)
+      if (selectedCompany) {
+        const serviceCharges = city === "KAR" 
+          ? selectedCompany.service_charges_kar 
+          : selectedCompany.service_charges_lhr
+        
+        // Check if service charges already exists in expenses
+        const hasServiceCharges = expenses.some(expense => 
+          expense.expense_type === SERVICE_CHARGES_LABEL ||
+          expense.expense_type === "Services charges" // legacy typo support
+        )
+        
+        if (!hasServiceCharges && serviceCharges > 0) {
+          // Add service charges as the last expense item
+          setExpenses(prevExpenses => [
+            ...prevExpenses,
+            {
+              id: Date.now().toString(),
+              expense_type: SERVICE_CHARGES_LABEL,
+              paid_by_party: serviceCharges.toString(),
+              paid_by_us: "0",
+              is_manual: false,
+              manual_type: ""
+            }
+          ])
+        }
+      }
+    }
+  }, [form.watch("company_id"), form.watch("city"), companies, expenses])
+
   const fetchCompanies = async () => {
     try {
       const { data, error } = await supabase
         .from("companies")
-        .select("id, name, location")
+        .select("id, name, location, service_charges_kar, service_charges_lhr")
         .order("name")
 
       if (error) {
@@ -180,6 +225,10 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
 
   const handleExpenseTypeChange = (id: string, value: string) => {
     console.log("Expense type changed:", id, value) // Debug log
+    // Normalize legacy variant to canonical label
+    if (value === 'Services charges') {
+      value = SERVICE_CHARGES_LABEL
+    }
     if (value === "MANUAL_INPUT") {
       setExpenses(expenses.map(item => 
         item.id === id ? { ...item, is_manual: true, expense_type: "", manual_type: "" } : item
@@ -222,6 +271,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         .from("bills")
         .insert({
           company_id: data.company_id,
+          city: data.city,
           bill_no: data.bill_no,
           date: data.date.toISOString().split('T')[0],
           in_class: data.in_class || null,
@@ -250,13 +300,21 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
           const expenseType = item.is_manual ? item.manual_type : item.expense_type
           return expenseType.trim() !== ""
         })
-        .map((item, index) => ({
-          bill_id: billData.id,
-          expense_type: item.is_manual ? item.manual_type : item.expense_type,
-          paid_by_party: parseFloat(item.paid_by_party) || 0,
-          paid_by_us: parseFloat(item.paid_by_us) || 0,
-          sort_order: index
-        }))
+        .map((item, index) => {
+          const expenseType = item.is_manual ? item.manual_type : item.expense_type
+          // Service charges should always appear at the end
+          const normalized = expenseType.toLowerCase()
+          const isServiceCharges = normalized === SERVICE_CHARGES_LABEL.toLowerCase() ||
+                                   normalized === 'services charges'
+          
+          return {
+            bill_id: billData.id,
+            expense_type: expenseType,
+            paid_by_party: parseFloat(item.paid_by_party) || 0,
+            paid_by_us: parseFloat(item.paid_by_us) || 0,
+            sort_order: isServiceCharges ? 9999 : index
+          }
+        })
 
       if (expenseItems.length > 0) {
         const { error: expenseError } = await supabase
@@ -312,12 +370,12 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               <CardHeader>
                 <CardTitle className="text-lg">Company Information</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <FormField
                   control={form.control}
                   name="company_id"
                   render={({ field }) => (
-                    <FormItem className="max-w-md">
+                    <FormItem>
                       <FormLabel>Company *</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
@@ -338,6 +396,28 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                               </div>
                             </SelectItem>
                           ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="city"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>City *</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select city" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="KAR">Karachi</SelectItem>
+                          <SelectItem value="LHR">Lahore</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />

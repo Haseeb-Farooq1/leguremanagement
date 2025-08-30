@@ -8,11 +8,12 @@ import { CompanySelector } from "@/components/company-selector"
 import { AddCompanyDialog } from "@/components/add-company-dialog"
 import { BillManager } from "@/components/bill-manager"
 import { AdvanceManager } from "@/components/advance-manager"
+import { ServiceChargesManager } from "@/components/service-charges-manager"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User, DollarSign } from "lucide-react"
+import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User, DollarSign, Settings } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface PendingBill {
@@ -921,7 +922,7 @@ export default function HomePage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-3' : 'grid-cols-1'} lg:w-[600px]`}>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-4' : 'grid-cols-1'} lg:w-[800px]`}>
             {isAdmin && (
               <TabsTrigger value="ledger" className="flex items-center gap-2">
                 <FileText className="h-4 w-4" />
@@ -950,6 +951,12 @@ export default function HomePage() {
               <DollarSign className="h-4 w-4" />
               Advance Payments
             </TabsTrigger>
+            {isAdmin && (
+              <TabsTrigger value="service-charges" className="flex items-center gap-2">
+                <Settings className="h-4 w-4" />
+                Service Charges
+              </TabsTrigger>
+            )}
           </TabsList>
 
           {isAdmin && (
@@ -1144,6 +1151,12 @@ export default function HomePage() {
           <TabsContent value="advances" className="space-y-6">
             <AdvanceManager />
           </TabsContent>
+
+          {isAdmin && (
+            <TabsContent value="service-charges" className="space-y-6">
+              <ServiceChargesManager />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
     </div>

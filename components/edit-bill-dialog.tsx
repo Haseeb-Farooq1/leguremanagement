@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils"
 
 const billSchema = z.object({
   company_id: z.string().min(1, "Please select a company"),
+  city: z.enum(["KAR", "LHR"], { required_error: "Please select a city" }),
   bill_no: z.string().min(1, "Bill number is required"),
   date: z.date({
     required_error: "Bill date is required",
@@ -64,6 +65,8 @@ interface Company {
   id: string
   name: string
   location: string | null
+  service_charges_kar: number
+  service_charges_lhr: number
 }
 
 interface ExpenseItem {
@@ -169,7 +172,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
     try {
       const { data, error } = await supabase
         .from("companies")
-        .select("id, name, location")
+        .select("id, name, location, service_charges_kar, service_charges_lhr")
         .order("name")
 
       if (error) {
@@ -218,6 +221,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
       // Populate form
       form.reset({
         company_id: billData.company_id,
+        city: billData.city || "KAR",
         bill_no: billData.bill_no,
         date: new Date(billData.date),
         in_class: billData.in_class || "",
@@ -315,6 +319,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
         .from("bills")
         .update({
           company_id: data.company_id,
+          city: data.city,
           bill_no: data.bill_no,
           date: data.date.toISOString().split('T')[0],
           in_class: data.in_class || null,
@@ -347,13 +352,19 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
       // Create new expense items
       const expenseItems = expenses
         .filter(item => item.expense_type.trim() !== "")
-        .map((item, index) => ({
-          bill_id: billId,
-          expense_type: item.expense_type,
-          paid_by_party: parseFloat(item.paid_by_party) || 0,
-          paid_by_us: parseFloat(item.paid_by_us) || 0,
-          sort_order: index
-        }))
+        .map((item, index) => {
+          // Service charges should always appear at the end
+          const isServiceCharges = item.expense_type.toLowerCase().includes('service charges') || 
+                                  item.expense_type.toLowerCase().includes('services charges')
+          
+          return {
+            bill_id: billId,
+            expense_type: item.expense_type,
+            paid_by_party: parseFloat(item.paid_by_party) || 0,
+            paid_by_us: parseFloat(item.paid_by_us) || 0,
+            sort_order: isServiceCharges ? 9999 : index
+          }
+        })
 
       if (expenseItems.length > 0) {
         const { error: expenseError } = await supabase
@@ -418,7 +429,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
               <CardHeader>
                 <CardTitle className="text-lg">Company Information</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField
                   control={form.control}
                   name="company_id"
@@ -444,6 +455,28 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                               </div>
                             </SelectItem>
                           ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="city"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>City *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select city" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="KAR">Karachi</SelectItem>
+                          <SelectItem value="LHR">Lahore</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />

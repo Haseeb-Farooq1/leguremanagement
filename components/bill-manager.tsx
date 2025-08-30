@@ -29,6 +29,7 @@ interface Company {
 interface Bill {
   id: string
   company_id: string
+  city: string
   bill_no: string
   date: string
   in_class: string | null
@@ -245,6 +246,7 @@ export function BillManager() {
                   <TableHead>Bill No.</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead>Company</TableHead>
+                  <TableHead>City</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead>Total Amount</TableHead>
                   <TableHead>Balance</TableHead>
@@ -266,6 +268,11 @@ export function BillManager() {
                           </div>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-xs">
+                        {bill.city}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <div className="max-w-[200px] truncate">

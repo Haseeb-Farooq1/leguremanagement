@@ -1,0 +1,123 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { createClient } from "@/lib/supabase/client"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Building2, MapPin } from "lucide-react"
+import { EditServiceChargesDialog } from "./edit-service-charges-dialog"
+
+interface Company {
+  id: string
+  name: string
+  location: string | null
+  service_charges_kar: number
+  service_charges_lhr: number
+}
+
+export function ServiceChargesManager() {
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [loading, setLoading] = useState(true)
+  const supabase = createClient()
+
+  const fetchCompanies = async () => {
+    try {
+      setLoading(true)
+      const { data, error } = await supabase
+        .from("companies")
+        .select("id, name, location, service_charges_kar, service_charges_lhr")
+        .order("name")
+
+      if (error) {
+        console.error("Error fetching companies:", error)
+        return
+      }
+
+      setCompanies(data || [])
+    } catch (error) {
+      console.error("Error:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchCompanies()
+  }, [])
+
+  const handleServiceChargesUpdate = () => {
+    fetchCompanies() // Refresh the list after update
+  }
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center p-8">
+        <div className="w-6 h-6 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight">Service Charges Management</h2>
+        <p className="text-muted-foreground">
+          Manage service charges for each company across different cities
+        </p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {companies.map((company) => (
+          <Card key={company.id} className="hover:shadow-md transition-shadow">
+            <CardHeader className="pb-3">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-blue-600" />
+                  <CardTitle className="text-lg">{company.name}</CardTitle>
+                </div>
+                <EditServiceChargesDialog
+                  company={company}
+                  onSuccess={handleServiceChargesUpdate}
+                />
+              </div>
+              {company.location && (
+                <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                  <MapPin className="h-3 w-3" />
+                  {company.location}
+                </div>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <div className="text-sm font-medium text-muted-foreground">Karachi</div>
+                  <Badge variant="secondary" className="w-full justify-center">
+                    PKR {company.service_charges_kar.toLocaleString()}
+                  </Badge>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-sm font-medium text-muted-foreground">Lahore</div>
+                  <Badge variant="secondary" className="w-full justify-center">
+                    PKR {company.service_charges_lhr.toLocaleString()}
+                  </Badge>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {companies.length === 0 && (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <Building2 className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold mb-2">No Companies Found</h3>
+            <p className="text-muted-foreground text-center">
+              Add companies first to manage their service charges
+            </p>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}

@@ -31,12 +31,14 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
     name: "",
     location: "",
     email: "",
+    service_charges_kar: "",
+    service_charges_lhr: "",
   })
   const { toast } = useToast()
   const supabase = createClient()
 
   const resetForm = () => {
-    setFormData({ name: "", location: "", email: "" })
+    setFormData({ name: "", location: "", email: "", service_charges_kar: "", service_charges_lhr: "" })
     setSuccess(false)
   }
 
@@ -69,6 +71,8 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
         name: formData.name.trim(),
         location: formData.location.trim() || null,
         email: formData.email.trim() || null,
+        service_charges_kar: formData.service_charges_kar ? parseFloat(formData.service_charges_kar) : 0,
+        service_charges_lhr: formData.service_charges_lhr ? parseFloat(formData.service_charges_lhr) : 0,
         created_at: new Date().toISOString(),
       }
 
@@ -228,6 +232,32 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder="Enter company email (optional)"
+                  disabled={loading}
+                />
+              </div>
+              
+              <div className="grid gap-2">
+                <Label htmlFor="service_charges_kar">Service Charges - Karachi (PKR)</Label>
+                <Input
+                  id="service_charges_kar"
+                  type="number"
+                  step="0.01"
+                  value={formData.service_charges_kar}
+                  onChange={(e) => setFormData({ ...formData, service_charges_kar: e.target.value })}
+                  placeholder="Enter service charges for Karachi"
+                  disabled={loading}
+                />
+              </div>
+              
+              <div className="grid gap-2">
+                <Label htmlFor="service_charges_lhr">Service Charges - Lahore (PKR)</Label>
+                <Input
+                  id="service_charges_lhr"
+                  type="number"
+                  step="0.01"
+                  value={formData.service_charges_lhr}
+                  onChange={(e) => setFormData({ ...formData, service_charges_lhr: e.target.value })}
+                  placeholder="Enter service charges for Lahore"
                   disabled={loading}
                 />
               </div>
