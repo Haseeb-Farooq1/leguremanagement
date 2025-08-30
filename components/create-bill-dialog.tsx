@@ -66,6 +66,8 @@ interface Company {
   location: string | null
   service_charges_kar: number
   service_charges_lhr: number
+  sales_tax_kar: number
+  sales_tax_lhr: number
 }
 
 interface ExpenseItem {
@@ -103,7 +105,7 @@ const defaultExpenseTypes = [
   "Appraisment charges",
   "Bank Gurrantti charges as approved DC HOLD",
   SERVICE_CHARGES_LABEL,
-  "Sales Tax 16% at Rs.1000/-"
+  "Sales Tax (Auto-configured based on city)"
 ]
 
 console.log("Default expense types loaded:", defaultExpenseTypes.length) // Debug log
@@ -140,50 +142,165 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
   useEffect(() => {
     if (open) {
       fetchCompanies()
+      // Reset form and expenses when dialog opens
+      form.reset({
+        company_id: "",
+        city: "KAR",
+        bill_no: "",
+        date: new Date(),
+        in_class: "",
+        your_ref: "",
+        pkgs: "",
+        gd_no: "",
+        gw: "",
+        lc_no: "",
+        description: "",
+        mawb_no: "",
+        hawb_no: "",
+        advance_amount: "0",
+      })
+      setExpenses([{ id: "1", expense_type: "", paid_by_party: "", paid_by_us: "", is_manual: false, manual_type: "" }])
     }
   }, [open])
 
-  // Auto-populate service charges when company or city changes
+  // Auto-populate service charges and sales tax when company or city changes
   useEffect(() => {
-    const companyId = form.watch("company_id")
-    const city = form.watch("city")
+    const subscription = form.watch((value, { name }) => {
+      const companyId = value.company_id
+      const city = value.city
+      
+      // Only update if both company and city are selected and we have companies data
+      if (companyId && city && companies.length > 0) {
+        const selectedCompany = companies.find(c => c.id === companyId)
+        if (selectedCompany) {
+          const serviceCharges = city === "KAR" 
+            ? selectedCompany.service_charges_kar 
+            : selectedCompany.service_charges_lhr
+          
+          const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
+          const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
+          
+          let newExpenses = [...expenses]
+          let hasUpdates = false
+          
+          // Update or add service charges
+          const serviceChargesIndex = newExpenses.findIndex(expense => 
+            expense.expense_type === SERVICE_CHARGES_LABEL ||
+            expense.expense_type === "Services charges" ||
+            expense.expense_type === "Service charges"
+          )
+          
+          if (serviceChargesIndex !== -1) {
+            // Update existing service charges
+            newExpenses[serviceChargesIndex] = {
+              ...newExpenses[serviceChargesIndex],
+              expense_type: SERVICE_CHARGES_LABEL,
+              paid_by_party: "0",
+              paid_by_us: serviceCharges.toString()
+            }
+            hasUpdates = true
+          } else if (serviceCharges > 0) {
+            // Add new service charges
+            newExpenses.push({
+              id: Date.now().toString(),
+              expense_type: SERVICE_CHARGES_LABEL,
+              paid_by_party: "0",
+              paid_by_us: serviceCharges.toString(),
+              is_manual: false,
+              manual_type: ""
+            })
+            hasUpdates = true
+          }
+          
+          // Update or add sales tax
+          const salesTaxIndex = newExpenses.findIndex(expense => 
+            expense.expense_type.includes("Sales Tax")
+          )
+          
+          const salesTaxAmount = (serviceCharges * salesTaxRate / 100).toString()
+          
+          if (salesTaxIndex !== -1) {
+            // Update existing sales tax
+            newExpenses[salesTaxIndex] = {
+              ...newExpenses[salesTaxIndex],
+              expense_type: salesTaxType,
+              paid_by_party: "0",
+              paid_by_us: salesTaxAmount
+            }
+            hasUpdates = true
+          } else if (serviceCharges > 0) {
+            // Add new sales tax
+            newExpenses.push({
+              id: (Date.now() + 1).toString(),
+              expense_type: salesTaxType,
+              paid_by_party: "0",
+              paid_by_us: salesTaxAmount,
+              is_manual: false,
+              manual_type: ""
+            })
+            hasUpdates = true
+          }
+          
+          if (hasUpdates) {
+            setExpenses(newExpenses)
+          }
+        }
+      }
+    })
+
+    return () => subscription.unsubscribe()
+  }, [form, companies, expenses])
+
+  // Separate effect for initial load when companies data becomes available
+  useEffect(() => {
+    const companyId = form.getValues("company_id")
+    const city = form.getValues("city")
     
-    if (companyId && city) {
+    if (companyId && city && companies.length > 0 && expenses.length === 1 && !expenses[0].expense_type) {
+      // Trigger initial population only if expenses are empty
       const selectedCompany = companies.find(c => c.id === companyId)
       if (selectedCompany) {
         const serviceCharges = city === "KAR" 
           ? selectedCompany.service_charges_kar 
           : selectedCompany.service_charges_lhr
         
-        // Check if service charges already exists in expenses
-        const hasServiceCharges = expenses.some(expense => 
-          expense.expense_type === SERVICE_CHARGES_LABEL ||
-          expense.expense_type === "Services charges" // legacy typo support
-        )
+        const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
+        const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
         
-        if (!hasServiceCharges && serviceCharges > 0) {
-          // Add service charges as the last expense item
-          setExpenses(prevExpenses => [
-            ...prevExpenses,
-            {
-              id: Date.now().toString(),
-              expense_type: SERVICE_CHARGES_LABEL,
-              paid_by_party: serviceCharges.toString(),
-              paid_by_us: "0",
-              is_manual: false,
-              manual_type: ""
-            }
-          ])
+        let newExpenses = [...expenses]
+        
+        if (serviceCharges > 0) {
+          // Add service charges
+          newExpenses.push({
+            id: Date.now().toString(),
+            expense_type: SERVICE_CHARGES_LABEL,
+            paid_by_party: "0",
+            paid_by_us: serviceCharges.toString(),
+            is_manual: false,
+            manual_type: ""
+          })
+          
+          // Add sales tax
+          newExpenses.push({
+            id: (Date.now() + 1).toString(),
+            expense_type: salesTaxType,
+            paid_by_party: "0",
+            paid_by_us: (serviceCharges * salesTaxRate / 100).toString(),
+            is_manual: false,
+            manual_type: ""
+          })
+          
+          setExpenses(newExpenses)
         }
       }
     }
-  }, [form.watch("company_id"), form.watch("city"), companies, expenses])
+  }, [companies.length])
 
   const fetchCompanies = async () => {
     try {
       const { data, error } = await supabase
         .from("companies")
-        .select("id, name, location, service_charges_kar, service_charges_lhr")
+        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr")
         .order("name")
 
       if (error) {
@@ -198,17 +315,37 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
   }
 
   const addExpenseItem = () => {
-    setExpenses([
-      ...expenses,
-      {
-        id: Date.now().toString(),
-        expense_type: "",
-        paid_by_party: "",
-        paid_by_us: "",
-        is_manual: false,
-        manual_type: ""
-      }
-    ])
+    // Find service charges and sales tax items
+    const serviceChargesIndex = expenses.findIndex(expense => 
+      expense.expense_type === SERVICE_CHARGES_LABEL ||
+      expense.expense_type === "Services charges"
+    )
+    const salesTaxIndex = expenses.findIndex(expense => 
+      expense.expense_type.includes("Sales Tax")
+    )
+    
+    const newExpense = {
+      id: Date.now().toString(),
+      expense_type: "",
+      paid_by_party: "",
+      paid_by_us: "",
+      is_manual: false,
+      manual_type: ""
+    }
+    
+    // If we have service charges or sales tax, insert before them
+    if (serviceChargesIndex !== -1 || salesTaxIndex !== -1) {
+      const insertIndex = Math.min(
+        serviceChargesIndex !== -1 ? serviceChargesIndex : expenses.length,
+        salesTaxIndex !== -1 ? salesTaxIndex : expenses.length
+      )
+      const newExpenses = [...expenses]
+      newExpenses.splice(insertIndex, 0, newExpense)
+      setExpenses(newExpenses)
+    } else {
+      // No service charges or sales tax, just add to the end
+      setExpenses([...expenses, newExpense])
+    }
   }
 
   const removeExpenseItem = (id: string) => {
@@ -233,6 +370,41 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       setExpenses(expenses.map(item => 
         item.id === id ? { ...item, is_manual: true, expense_type: "", manual_type: "" } : item
       ))
+    } else if (value === "Sales Tax (Auto-configured based on city)") {
+      // Auto-configure sales tax based on current city and company
+      const companyId = form.getValues("company_id")
+      const city = form.getValues("city")
+      const selectedCompany = companies.find(c => c.id === companyId)
+      
+      if (selectedCompany && city) {
+        const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
+        const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
+        const serviceCharges = city === "KAR" 
+          ? selectedCompany.service_charges_kar 
+          : selectedCompany.service_charges_lhr
+        const salesTaxAmount = (serviceCharges * salesTaxRate / 100).toString()
+        
+        setExpenses(expenses.map(item => 
+          item.id === id ? { 
+            ...item, 
+            is_manual: false, 
+            expense_type: salesTaxType, 
+            manual_type: "",
+            paid_by_party: "0",
+            paid_by_us: salesTaxAmount
+          } : item
+        ))
+      } else {
+        // Fallback if no company/city selected
+        setExpenses(expenses.map(item => 
+          item.id === id ? { 
+            ...item, 
+            is_manual: false, 
+            expense_type: "Sales Tax (Please select company and city first)", 
+            manual_type: ""
+          } : item
+        ))
+      }
     } else {
       setExpenses(expenses.map(item => 
         item.id === id ? { ...item, is_manual: false, expense_type: value, manual_type: "" } : item
@@ -302,17 +474,25 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         })
         .map((item, index) => {
           const expenseType = item.is_manual ? item.manual_type : item.expense_type
-          // Service charges should always appear at the end
+          // Service charges and sales tax should always appear at the end
           const normalized = expenseType.toLowerCase()
           const isServiceCharges = normalized === SERVICE_CHARGES_LABEL.toLowerCase() ||
                                    normalized === 'services charges'
+          const isSalesTax = normalized.includes('sales tax')
+          
+          let sortOrder = index
+          if (isServiceCharges) {
+            sortOrder = 9998 // Service charges second to last
+          } else if (isSalesTax) {
+            sortOrder = 9999 // Sales tax always last
+          }
           
           return {
             bill_id: billData.id,
             expense_type: expenseType,
             paid_by_party: parseFloat(item.paid_by_party) || 0,
             paid_by_us: parseFloat(item.paid_by_us) || 0,
-            sort_order: isServiceCharges ? 9999 : index
+            sort_order: sortOrder
           }
         })
 
@@ -370,7 +550,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               <CardHeader>
                 <CardTitle className="text-lg">Company Information</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <CardContent className="grid grid-cols-1 md:grid-cols-1 gap-6">
                 <FormField
                   control={form.control}
                   name="company_id"
@@ -402,28 +582,6 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     </FormItem>
                   )}
                 />
-
-                <FormField
-                  control={form.control}
-                  name="city"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>City *</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select city" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="KAR">Karachi</SelectItem>
-                          <SelectItem value="LHR">Lahore</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
               </CardContent>
             </Card>
 
@@ -442,6 +600,28 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="city"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>City *</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select city" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="KAR">Karachi</SelectItem>
+                          <SelectItem value="LHR">Lahore</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}

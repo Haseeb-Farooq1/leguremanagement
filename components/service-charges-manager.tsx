@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Building2, MapPin } from "lucide-react"
 import { EditServiceChargesDialog } from "./edit-service-charges-dialog"
+import { GlobalSalesTaxDialog } from "./global-sales-tax-dialog"
 
 interface Company {
   id: string
@@ -13,6 +14,8 @@ interface Company {
   location: string | null
   service_charges_kar: number
   service_charges_lhr: number
+  sales_tax_kar: number
+  sales_tax_lhr: number
 }
 
 export function ServiceChargesManager() {
@@ -25,7 +28,7 @@ export function ServiceChargesManager() {
       setLoading(true)
       const { data, error } = await supabase
         .from("companies")
-        .select("id, name, location, service_charges_kar, service_charges_lhr")
+        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr")
         .order("name")
 
       if (error) {
@@ -59,11 +62,20 @@ export function ServiceChargesManager() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Service Charges Management</h2>
-        <p className="text-muted-foreground">
-          Manage service charges for each company across different cities
-        </p>
+      <div className="flex justify-between items-start">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">Service Charges & Sales Tax Management</h2>
+          <p className="text-muted-foreground">
+            Manage service charges and sales tax rates for each company across different cities
+          </p>
+        </div>
+        {companies.length > 0 && (
+          <GlobalSalesTaxDialog
+            currentKarachiRate={companies[0]?.sales_tax_kar || 15}
+            currentLahoreRate={companies[0]?.sales_tax_lhr || 16}
+            onSuccess={handleServiceChargesUpdate}
+          />
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -87,19 +99,40 @@ export function ServiceChargesManager() {
                 </div>
               )}
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <div className="text-sm font-medium text-muted-foreground">Karachi</div>
-                  <Badge variant="secondary" className="w-full justify-center">
-                    PKR {company.service_charges_kar.toLocaleString()}
-                  </Badge>
+            <CardContent className="space-y-4">
+              <div>
+                <h4 className="text-sm font-medium text-muted-foreground mb-2">Service Charges</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <div className="text-sm font-medium text-muted-foreground">Karachi</div>
+                    <Badge variant="secondary" className="w-full justify-center">
+                      PKR {company.service_charges_kar.toLocaleString()}
+                    </Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-sm font-medium text-muted-foreground">Lahore</div>
+                    <Badge variant="secondary" className="w-full justify-center">
+                      PKR {company.service_charges_lhr.toLocaleString()}
+                    </Badge>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <div className="text-sm font-medium text-muted-foreground">Lahore</div>
-                  <Badge variant="secondary" className="w-full justify-center">
-                    PKR {company.service_charges_lhr.toLocaleString()}
-                  </Badge>
+              </div>
+              
+              <div>
+                <h4 className="text-sm font-medium text-muted-foreground mb-2">Sales Tax Rates</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <div className="text-sm font-medium text-muted-foreground">Karachi</div>
+                    <Badge variant="outline" className="w-full justify-center">
+                      {company.sales_tax_kar}%
+                    </Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-sm font-medium text-muted-foreground">Lahore</div>
+                    <Badge variant="outline" className="w-full justify-center">
+                      {company.sales_tax_lhr}%
+                    </Badge>
+                  </div>
                 </div>
               </div>
             </CardContent>

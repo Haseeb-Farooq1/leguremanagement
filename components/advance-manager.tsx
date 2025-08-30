@@ -58,6 +58,7 @@ export function AdvanceManager() {
           *,
           company:companies(id, name, location, email)
         `)
+        .neq('status', 'deleted') // Exclude deleted advances
         .order("created_at", { ascending: false })
 
       if (error) {
@@ -88,21 +89,22 @@ export function AdvanceManager() {
   }, [fetchAdvances])
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this advance payment?")) {
+    if (!confirm("Are you sure you want to delete this advance payment? This will only remove it from this tab but keep it in the ledger.")) {
       return
     }
 
     try {
+      // Instead of deleting, mark as deleted so it doesn't appear in this tab but remains in ledger
       const { error } = await supabase
         .from("advances")
-        .delete()
+        .update({ status: 'deleted' })
         .eq("id", id)
 
       if (error) {
-        console.error("Error deleting advance:", error)
+        console.error("Error removing advance:", error)
         toast({
           title: "Error",
-          description: `Failed to delete advance: ${error.message}`,
+          description: `Failed to remove advance: ${error.message}`,
           variant: "destructive",
         })
         return
@@ -110,7 +112,7 @@ export function AdvanceManager() {
 
       toast({
         title: "Success",
-        description: "Advance payment deleted successfully",
+        description: "Advance payment removed from this tab but preserved in ledger",
       })
 
       fetchAdvances()
@@ -118,7 +120,7 @@ export function AdvanceManager() {
       console.error("Error:", error)
       toast({
         title: "Error",
-        description: "An unexpected error occurred while deleting advance",
+        description: "An unexpected error occurred while removing advance",
         variant: "destructive",
       })
     }

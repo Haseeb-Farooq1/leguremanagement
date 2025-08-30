@@ -71,6 +71,7 @@ export function BillManager() {
           *,
           company:companies(id, name, location, email)
         `)
+        .neq('status', 'deleted') // Exclude deleted bills
         .order("created_at", { ascending: false })
 
       if (error) {
@@ -130,14 +131,15 @@ export function BillManager() {
   }
 
   const handleDeleteBill = async (billId: string) => {
-    if (!confirm("Are you sure you want to delete this bill?")) {
+    if (!confirm("Are you sure you want to delete this bill? This will only remove it from this tab but keep it in the ledger.")) {
       return
     }
 
     try {
+      // Instead of deleting, mark as deleted so it doesn't appear in this tab but remains in ledger
       const { error } = await supabase
         .from("bills")
-        .delete()
+        .update({ status: 'deleted' })
         .eq("id", billId)
 
       if (error) throw error
@@ -145,13 +147,13 @@ export function BillManager() {
       await fetchBills()
       toast({
         title: "Success",
-        description: "Bill deleted successfully!",
+        description: "Bill removed from this tab but preserved in ledger!",
       })
     } catch (error: any) {
-      console.error("Error deleting bill:", error)
+      console.error("Error removing bill:", error)
       toast({
         title: "Error",
-        description: "Failed to delete bill. Please try again.",
+        description: "Failed to remove bill. Please try again.",
         variant: "destructive",
       })
     }

@@ -67,6 +67,8 @@ interface Company {
   location: string | null
   service_charges_kar: number
   service_charges_lhr: number
+  sales_tax_kar: number
+  sales_tax_lhr: number
 }
 
 interface ExpenseItem {
@@ -117,7 +119,7 @@ interface EditBillDialogProps {
 
 const defaultExpenseTypes = [
   "Custom duty as per GD Rs",
-  "PRA duty as per receipt Rs",
+  "PRA duty as per receipt Rs", 
   "PSW Fee",
   "GD filling coupon",
   "CAA as per receipt",
@@ -131,7 +133,7 @@ const defaultExpenseTypes = [
   "Appraisment charges",
   "Bank Gurrantti charges as approved DC HOLD",
   "Services charges",
-  "Sales Tax 16% at Rs.1000/-"
+  "Sales Tax (Auto-configured based on city)"
 ]
 
 export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBillDialogProps) {
@@ -172,7 +174,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
     try {
       const { data, error } = await supabase
         .from("companies")
-        .select("id, name, location, service_charges_kar, service_charges_lhr")
+        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr")
         .order("name")
 
       if (error) {
@@ -264,16 +266,98 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
     }
   }
 
-  const addExpenseItem = () => {
-    setExpenses([
-      ...expenses,
-      {
-        id: Date.now().toString(),
-        expense_type: "",
-        paid_by_party: "",
-        paid_by_us: ""
+  // Auto-update service charges and sales tax when company or city changes
+  useEffect(() => {
+    const subscription = form.watch((value, { name }) => {
+      const companyId = value.company_id
+      const city = value.city
+      
+      // Only update if both company and city are selected and we have companies and expenses data
+      if (companyId && city && companies.length > 0 && expenses.length > 0) {
+        const selectedCompany = companies.find(c => c.id === companyId)
+        if (selectedCompany) {
+          const serviceCharges = city === "KAR" 
+            ? selectedCompany.service_charges_kar 
+            : selectedCompany.service_charges_lhr
+          
+          const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
+          const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
+          
+          let newExpenses = [...expenses]
+          let hasUpdates = false
+          
+          // Update service charges if exists
+          const serviceChargesIndex = newExpenses.findIndex(expense => 
+            expense.expense_type === "Service charges" ||
+            expense.expense_type === "Services charges"
+          )
+          
+          if (serviceChargesIndex !== -1) {
+            newExpenses[serviceChargesIndex] = {
+              ...newExpenses[serviceChargesIndex],
+              expense_type: "Services charges",
+              paid_by_party: "0",
+              paid_by_us: serviceCharges.toString()
+            }
+            hasUpdates = true
+          }
+          
+          // Update sales tax if exists
+          const salesTaxIndex = newExpenses.findIndex(expense => 
+            expense.expense_type.includes("Sales Tax")
+          )
+          
+          if (salesTaxIndex !== -1) {
+            const salesTaxAmount = (serviceCharges * salesTaxRate / 100).toString()
+            newExpenses[salesTaxIndex] = {
+              ...newExpenses[salesTaxIndex],
+              expense_type: salesTaxType,
+              paid_by_party: "0",
+              paid_by_us: salesTaxAmount
+            }
+            hasUpdates = true
+          }
+          
+          if (hasUpdates) {
+            setExpenses(newExpenses)
+          }
+        }
       }
-    ])
+    })
+
+    return () => subscription.unsubscribe()
+  }, [form, companies, expenses])
+
+  const addExpenseItem = () => {
+    // Find service charges and sales tax items
+    const serviceChargesIndex = expenses.findIndex(expense => 
+      expense.expense_type === "Service charges" ||
+      expense.expense_type === "Services charges"
+    )
+    const salesTaxIndex = expenses.findIndex(expense => 
+      expense.expense_type.includes("Sales Tax")
+    )
+    
+    const newExpense = {
+      id: Date.now().toString(),
+      expense_type: "",
+      paid_by_party: "",
+      paid_by_us: ""
+    }
+    
+    // If we have service charges or sales tax, insert before them
+    if (serviceChargesIndex !== -1 || salesTaxIndex !== -1) {
+      const insertIndex = Math.min(
+        serviceChargesIndex !== -1 ? serviceChargesIndex : expenses.length,
+        salesTaxIndex !== -1 ? salesTaxIndex : expenses.length
+      )
+      const newExpenses = [...expenses]
+      newExpenses.splice(insertIndex, 0, newExpense)
+      setExpenses(newExpenses)
+    } else {
+      // No service charges or sales tax, just add to the end
+      setExpenses([...expenses, newExpense])
+    }
   }
 
   const removeExpenseItem = (id: string) => {
@@ -286,6 +370,43 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
     setExpenses(expenses.map(item => 
       item.id === id ? { ...item, [field]: value } : item
     ))
+  }
+
+  const handleExpenseTypeChange = (id: string, value: string) => {
+    if (value === "Sales Tax (Auto-configured based on city)") {
+      // Auto-configure sales tax based on current city and company
+      const companyId = form.getValues("company_id")
+      const city = form.getValues("city")
+      const selectedCompany = companies.find(c => c.id === companyId)
+      
+      if (selectedCompany && city) {
+        const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
+        const salesTaxType = city === "KAR" ? `Sales Tax ${salesTaxRate}% (Karachi)` : `Sales Tax ${salesTaxRate}% (Lahore)`
+        const serviceCharges = city === "KAR" 
+          ? selectedCompany.service_charges_kar 
+          : selectedCompany.service_charges_lhr
+        const salesTaxAmount = (serviceCharges * salesTaxRate / 100).toString()
+        
+        setExpenses(expenses.map(item => 
+          item.id === id ? { 
+            ...item, 
+            expense_type: salesTaxType,
+            paid_by_party: "0",
+            paid_by_us: salesTaxAmount
+          } : item
+        ))
+      } else {
+        // Fallback if no company/city selected
+        setExpenses(expenses.map(item => 
+          item.id === id ? { 
+            ...item, 
+            expense_type: "Sales Tax (Please select company and city first)"
+          } : item
+        ))
+      }
+    } else {
+      updateExpenseItem(id, "expense_type", value)
+    }
   }
 
   const calculateTotals = () => {
@@ -353,16 +474,25 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
       const expenseItems = expenses
         .filter(item => item.expense_type.trim() !== "")
         .map((item, index) => {
-          // Service charges should always appear at the end
-          const isServiceCharges = item.expense_type.toLowerCase().includes('service charges') || 
-                                  item.expense_type.toLowerCase().includes('services charges')
+          // Service charges and sales tax should always appear at the end
+          const normalized = item.expense_type.toLowerCase()
+          const isServiceCharges = normalized.includes('service charges') || 
+                                  normalized.includes('services charges')
+          const isSalesTax = normalized.includes('sales tax')
+          
+          let sortOrder = index
+          if (isServiceCharges) {
+            sortOrder = 9998 // Service charges second to last
+          } else if (isSalesTax) {
+            sortOrder = 9999 // Sales tax always last
+          }
           
           return {
             bill_id: billId,
             expense_type: item.expense_type,
             paid_by_party: parseFloat(item.paid_by_party) || 0,
             paid_by_us: parseFloat(item.paid_by_us) || 0,
-            sort_order: isServiceCharges ? 9999 : index
+            sort_order: sortOrder
           }
         })
 
@@ -429,7 +559,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
               <CardHeader>
                 <CardTitle className="text-lg">Company Information</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="company_id"
@@ -455,28 +585,6 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                               </div>
                             </SelectItem>
                           ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="city"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>City *</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select city" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="KAR">Karachi</SelectItem>
-                          <SelectItem value="LHR">Lahore</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -525,6 +633,28 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                       <FormControl>
                         <Input placeholder="515/25" {...field} />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="city"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>City *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select city" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="KAR">Karachi</SelectItem>
+                          <SelectItem value="LHR">Lahore</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -772,7 +902,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                       <label className="text-sm font-medium">Expense Type</label>
                       <Select
                         value={expense.expense_type}
-                        onValueChange={(value) => updateExpenseItem(expense.id, "expense_type", value)}
+                        onValueChange={(value) => handleExpenseTypeChange(expense.id, value)}
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Select expense type" />

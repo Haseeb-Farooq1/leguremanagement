@@ -28,6 +28,8 @@ import { useToast } from "@/hooks/use-toast"
 const serviceChargesSchema = z.object({
   service_charges_kar: z.string().min(1, "Karachi service charge is required"),
   service_charges_lhr: z.string().min(1, "Lahore service charge is required"),
+  sales_tax_kar: z.string().min(1, "Karachi sales tax rate is required"),
+  sales_tax_lhr: z.string().min(1, "Lahore sales tax rate is required"),
 })
 
 type ServiceChargesFormValues = z.infer<typeof serviceChargesSchema>
@@ -37,6 +39,8 @@ interface Company {
   name: string
   service_charges_kar: number
   service_charges_lhr: number
+  sales_tax_kar: number
+  sales_tax_lhr: number
 }
 
 interface EditServiceChargesDialogProps {
@@ -55,6 +59,8 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
     defaultValues: {
       service_charges_kar: company.service_charges_kar.toString(),
       service_charges_lhr: company.service_charges_lhr.toString(),
+      sales_tax_kar: company.sales_tax_kar.toString(),
+      sales_tax_lhr: company.sales_tax_lhr.toString(),
     },
   })
 
@@ -63,6 +69,8 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
       form.reset({
         service_charges_kar: company.service_charges_kar.toString(),
         service_charges_lhr: company.service_charges_lhr.toString(),
+        sales_tax_kar: company.sales_tax_kar.toString(),
+        sales_tax_lhr: company.sales_tax_lhr.toString(),
       })
     }
   }, [open, company, form])
@@ -76,6 +84,8 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
         .update({
           service_charges_kar: parseFloat(data.service_charges_kar),
           service_charges_lhr: parseFloat(data.service_charges_lhr),
+          sales_tax_kar: parseFloat(data.sales_tax_kar),
+          sales_tax_lhr: parseFloat(data.sales_tax_lhr),
         })
         .eq("id", company.id)
 
@@ -83,7 +93,7 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
 
       toast({
         title: "Success",
-        description: "Service charges updated successfully",
+        description: "Service charges and sales tax rates updated successfully",
       })
 
       setOpen(false)
@@ -106,59 +116,109 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-2">
           <Pencil className="h-4 w-4" />
-          Edit Service Charges
+          Edit Configuration
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[450px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5" />
-            Edit Service Charges - {company.name}
+            Edit Configuration - {company.name}
           </DialogTitle>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div className="grid gap-4">
-              <FormField
-                control={form.control}
-                name="service_charges_kar"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Karachi Service Charges (PKR)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        placeholder="Enter service charges for Karachi"
-                        {...field}
-                        disabled={loading}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-medium mb-3">Service Charges</h3>
+                <div className="grid gap-4">
+                  <FormField
+                    control={form.control}
+                    name="service_charges_kar"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Karachi Service Charges (PKR)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="Enter service charges for Karachi"
+                            {...field}
+                            disabled={loading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-              <FormField
-                control={form.control}
-                name="service_charges_lhr"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Lahore Service Charges (PKR)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        placeholder="Enter service charges for Lahore"
-                        {...field}
-                        disabled={loading}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                  <FormField
+                    control={form.control}
+                    name="service_charges_lhr"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Lahore Service Charges (PKR)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="Enter service charges for Lahore"
+                            {...field}
+                            disabled={loading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-medium mb-3">Sales Tax Rates</h3>
+                <div className="grid gap-4">
+                  <FormField
+                    control={form.control}
+                    name="sales_tax_kar"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Karachi Sales Tax Rate (%)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="Enter sales tax rate for Karachi"
+                            {...field}
+                            disabled={loading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="sales_tax_lhr"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Lahore Sales Tax Rate (%)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="Enter sales tax rate for Lahore"
+                            {...field}
+                            disabled={loading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="flex justify-end gap-2">
@@ -177,7 +237,7 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
                     Updating...
                   </>
                 ) : (
-                  "Update Service Charges"
+                  "Update Configuration"
                 )}
               </Button>
             </div>
