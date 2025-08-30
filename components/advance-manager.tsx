@@ -196,7 +196,11 @@ export function AdvanceManager() {
                   {advances.map((advance) => (
                     <TableRow key={advance.id}>
                       <TableCell className="font-medium">{advance.company.name}</TableCell>
-                      <TableCell>{new Date(advance.date).toLocaleDateString()}</TableCell>
+                      <TableCell>{new Date(advance.date).toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "2-digit", 
+                        year: "numeric"
+                      })}</TableCell>
                       <TableCell className="font-medium">Rs {advance.amount.toFixed(2)}</TableCell>
                       <TableCell>{getStatusBadge(advance.status)}</TableCell>
                       <TableCell className="max-w-[200px] truncate">

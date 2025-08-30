@@ -547,7 +547,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                               )}
                             >
                               {field.value ? (
-                                format(field.value, "PPP")
+                                format(field.value, "dd/MM/yyyy")
                               ) : (
                                 <span>Pick a date</span>
                               )}
@@ -645,7 +645,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                               )}
                             >
                               {field.value ? (
-                                format(field.value, "PPP")
+                                format(field.value, "dd/MM/yyyy")
                               ) : (
                                 <span>Pick a date</span>
                               )}

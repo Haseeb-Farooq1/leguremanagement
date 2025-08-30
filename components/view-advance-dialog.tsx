@@ -162,7 +162,11 @@ export function ViewAdvanceDialog({ open, onOpenChange, advanceId }: ViewAdvance
                   <div>
                     <div className="text-sm text-muted-foreground">Date</div>
                     <div className="font-medium">
-                      {new Date(advance.date).toLocaleDateString()}
+                      {new Date(advance.date).toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "2-digit", 
+                        year: "numeric"
+                      })}
                     </div>
                   </div>
                 </div>

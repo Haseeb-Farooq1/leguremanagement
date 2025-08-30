@@ -440,7 +440,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     <FormItem>
                       <FormLabel>Bill No. *</FormLabel>
                       <FormControl>
-                        <Input placeholder="515/25" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -464,7 +464,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                               )}
                             >
                               {field.value ? (
-                                format(field.value, "PPP")
+                                format(field.value, "dd/MM/yyyy")
                               ) : (
                                 <span>Pick a date</span>
                               )}
@@ -496,7 +496,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     <FormItem>
                       <FormLabel>In Class</FormLabel>
                       <FormControl>
-                        <Input placeholder="HC" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -510,7 +510,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     <FormItem>
                       <FormLabel>Your Ref</FormLabel>
                       <FormControl>
-                        <Input placeholder="3772.00" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -524,7 +524,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     <FormItem>
                       <FormLabel>PKGS</FormLabel>
                       <FormControl>
-                        <Input placeholder="1" type="number" {...field} />
+                        <Input type="number" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -538,7 +538,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     <FormItem>
                       <FormLabel>GD No.</FormLabel>
                       <FormControl>
-                        <Input placeholder="LPFLHC-5101" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -562,7 +562,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                               )}
                             >
                               {field.value ? (
-                                format(field.value, "PPP")
+                                format(field.value, "dd/MM/yyyy")
                               ) : (
                                 <span>Pick a date</span>
                               )}
@@ -594,7 +594,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     <FormItem>
                       <FormLabel>G.W</FormLabel>
                       <FormControl>
-                        <Input placeholder="1.16 KG" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -622,7 +622,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     <FormItem>
                       <FormLabel>MAWB No.</FormLabel>
                       <FormControl>
-                        <Input placeholder="155-0708-7916" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -636,7 +636,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     <FormItem>
                       <FormLabel>HAWB No.</FormLabel>
                       <FormControl>
-                        <Input placeholder="4604265503" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -652,7 +652,6 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                         <FormLabel>Description</FormLabel>
                         <FormControl>
                           <Textarea 
-                            placeholder="Protection Window"
                             className="min-h-[100px]"
                             {...field} 
                           />
@@ -721,7 +720,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                       <Input
                         type="number"
                         step="0.01"
-                        placeholder="0.00"
+                        
                         value={expense.paid_by_party}
                         onChange={(e) => updateExpenseItem(expense.id, "paid_by_party", e.target.value)}
                       />
@@ -731,7 +730,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                       <Input
                         type="number"
                         step="0.01"
-                        placeholder="0.00"
+                        
                         value={expense.paid_by_us}
                         onChange={(e) => updateExpenseItem(expense.id, "paid_by_us", e.target.value)}
                       />
@@ -786,7 +785,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                           <Input 
                             type="number" 
                             step="0.01" 
-                            placeholder="0.00" 
+                            
                             {...field} 
                           />
                         </FormControl>

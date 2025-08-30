@@ -6,7 +6,8 @@ import { useAuth } from "@/hooks/use-auth"
 import { BillManager } from "@/components/bill-manager"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { LogOut, FileText, User } from "lucide-react"
+import { LogOut, FileText, User, BarChart2 } from "lucide-react"
+import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/hooks/use-toast"
 
@@ -74,6 +75,12 @@ export default function BillsPage() {
                 <span>{user.name}</span>
                 <Badge variant="secondary">{user.role}</Badge>
               </div>
+              <Link href="/summary" className="hidden sm:inline-block">
+                <Button variant="outline" className="flex items-center gap-2" type="button">
+                  <BarChart2 className="h-4 w-4" />
+                  Summary
+                </Button>
+              </Link>
               <Button variant="outline" onClick={handleLogout}>
                 <LogOut className="h-4 w-4 mr-2" />
                 Logout
