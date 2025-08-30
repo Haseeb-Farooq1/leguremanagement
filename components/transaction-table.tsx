@@ -47,6 +47,47 @@ export function TransactionTable({ company }: TransactionTableProps) {
     }
   }, [company.id])
 
+  // Helper function to extract transaction type from description
+  const getTransactionType = (description: string): string => {
+    const lowerDesc = description.toLowerCase()
+    if (lowerDesc.startsWith('bill ')) {
+      return 'Bill'
+    } else if (lowerDesc.includes('advance')) {
+      return 'Advance'
+    } else if (lowerDesc.includes('payment received') || lowerDesc.includes('check')) {
+      return 'Payment'
+    } else {
+      return 'Other'
+    }
+  }
+
+  // Helper function to extract bill number from description
+  const getBillNumber = (description: string): string => {
+    const lowerDesc = description.toLowerCase()
+    if (lowerDesc.startsWith('bill ')) {
+      // Extract everything between "Bill " and " - " 
+      const match = description.match(/^Bill\s+(.+?)\s*-/)
+      return match ? match[1].trim() : ''
+    }
+    return ''
+  }
+
+  // Helper function to clean description by removing prefixes
+  const getCleanDescription = (description: string): string => {
+    let cleaned = description
+    
+    // Remove "Bill [number] - " from start
+    cleaned = cleaned.replace(/^Bill\s+.+?\s*-\s*/, '')
+    
+    // Remove "Payment Received" prefix
+    cleaned = cleaned.replace(/^Payment Received\s*\(.*?\)\s*-\s*/, '')
+    
+    // Remove "Advance Payment - " prefix
+    cleaned = cleaned.replace(/^Advance Payment\s*-\s*/, '')
+    
+    return cleaned.trim()
+  }
+
   // Calculate individual transaction balances (not cumulative)
   const transactionsWithBalance = useMemo(() => {
     // Sort transactions by serial number to ensure correct order
@@ -290,6 +331,8 @@ export function TransactionTable({ company }: TransactionTableProps) {
                   <TableRow className="bg-muted/50">
                     <TableHead className="w-16 text-center font-semibold">S.NO</TableHead>
                     <TableHead className="w-32 font-semibold">DATE</TableHead>
+                    <TableHead className="w-20 font-semibold">TYPE</TableHead>
+                    <TableHead className="w-28 font-semibold">BILL NUMBER</TableHead>
                     <TableHead className="font-semibold">DESCRIPTION</TableHead>
                     <TableHead className="w-32 text-right font-semibold">RECEIPT</TableHead>
                     <TableHead className="w-32 text-right font-semibold">PAYMENTS</TableHead>
@@ -302,7 +345,28 @@ export function TransactionTable({ company }: TransactionTableProps) {
                     <TableRow key={transaction.id} className="hover:bg-muted/30">
                       <TableCell className="text-center font-medium">{transaction.serial_number}</TableCell>
                       <TableCell className="font-mono text-sm">{formatDate(transaction.transaction_date)}</TableCell>
-                      <TableCell className="font-medium">{transaction.description}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge 
+                          variant={
+                            getTransactionType(transaction.description) === 'Bill' ? 'default' :
+                            getTransactionType(transaction.description) === 'Advance' ? 'secondary' :
+                            getTransactionType(transaction.description) === 'Payment' ? 'outline' : 'destructive'
+                          }
+                          className="text-xs"
+                        >
+                          {getTransactionType(transaction.description)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-medium text-center">
+                        {getBillNumber(transaction.description) ? (
+                          <Badge variant="outline" className="font-mono text-xs">
+                            {getBillNumber(transaction.description)}
+                          </Badge>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-medium">{getCleanDescription(transaction.description)}</TableCell>
                       <TableCell className="text-right font-mono">
                         {transaction.receipt_amount > 0 ? (
                           <span className="text-green-600 font-semibold">
