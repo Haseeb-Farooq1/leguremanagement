@@ -501,7 +501,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
             expense_type: GD_FILING_LABEL, 
             manual_type: "",
             paid_by_party: "0",
-            paid_by_us: "750"
+            paid_by_us: "500"
           } : item
         ))
       }

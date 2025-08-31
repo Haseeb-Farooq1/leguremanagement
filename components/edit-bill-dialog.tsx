@@ -496,7 +496,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
             ...item, 
             expense_type: GD_FILING_LABEL,
             paid_by_party: "0",
-            paid_by_us: "750"
+            paid_by_us: "500"
           } : item
         ))
       }

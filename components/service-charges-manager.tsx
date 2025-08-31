@@ -75,8 +75,8 @@ export function ServiceChargesManager() {
         {companies.length > 0 && (
           <div className="flex gap-2">
             <GlobalGdFilingDialog
-              currentKarachiAmount={companies[0]?.gd_filing_kar || 750}
-              currentLahoreAmount={companies[0]?.gd_filing_lhr || 750}
+              currentKarachiAmount={companies[0]?.gd_filing_kar || 500}
+              currentLahoreAmount={companies[0]?.gd_filing_lhr || 500}
               onSuccess={handleServiceChargesUpdate}
             />
             <GlobalSalesTaxDialog

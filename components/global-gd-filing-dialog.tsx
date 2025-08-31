@@ -128,7 +128,7 @@ export function GlobalGdFilingDialog({ currentKarachiAmount, currentLahoreAmount
                         type="number"
                         step="0.01"
                         min="0"
-                        placeholder="750.00"
+                        placeholder="500.00"
                         {...field}
                       />
                     </FormControl>
@@ -148,7 +148,7 @@ export function GlobalGdFilingDialog({ currentKarachiAmount, currentLahoreAmount
                         type="number"
                         step="0.01"
                         min="0"
-                        placeholder="750.00"
+                        placeholder="500.00"
                         {...field}
                       />
                     </FormControl>

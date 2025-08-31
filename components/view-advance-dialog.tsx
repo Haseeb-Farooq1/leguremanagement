@@ -46,6 +46,18 @@ export function ViewAdvanceDialog({ open, onOpenChange, advanceId }: ViewAdvance
   const { toast } = useToast()
   const supabase = createClient()
 
+  const formatDate = (dateString: string) => {
+    // Parse the date string properly and format as DD/MM/YYYY
+    const date = new Date(dateString + 'T00:00:00.000Z') // Ensure UTC interpretation
+    
+    // Fallback for browsers that might not support en-GB properly
+    const day = date.getUTCDate().toString().padStart(2, '0')
+    const month = (date.getUTCMonth() + 1).toString().padStart(2, '0')
+    const year = date.getUTCFullYear()
+    
+    return `${day}/${month}/${year}`
+  }
+
   useEffect(() => {
     if (open && advanceId) {
       fetchAdvance()
@@ -162,11 +174,7 @@ export function ViewAdvanceDialog({ open, onOpenChange, advanceId }: ViewAdvance
                   <div>
                     <div className="text-sm text-muted-foreground">Date</div>
                     <div className="font-medium">
-                      {new Date(advance.date).toLocaleDateString("en-GB", {
-                        day: "2-digit",
-                        month: "2-digit", 
-                        year: "numeric"
-                      })}
+                      {formatDate(advance.date)}
                     </div>
                   </div>
                 </div>

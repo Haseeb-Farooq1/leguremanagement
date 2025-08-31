@@ -74,6 +74,10 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
         email: formData.email.trim() || null,
         service_charges_kar: formData.service_charges_kar ? parseFloat(formData.service_charges_kar) : 0,
         service_charges_lhr: formData.service_charges_lhr ? parseFloat(formData.service_charges_lhr) : 0,
+        gd_filing_kar: 500.00,
+        gd_filing_lhr: 500.00,
+        sales_tax_kar: 15.00,
+        sales_tax_lhr: 16.00,
         created_at: new Date().toISOString(),
       }
 
