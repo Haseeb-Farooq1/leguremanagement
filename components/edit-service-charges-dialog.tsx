@@ -28,6 +28,8 @@ import { useToast } from "@/hooks/use-toast"
 const serviceChargesSchema = z.object({
   service_charges_kar: z.string().min(1, "Karachi service charge is required"),
   service_charges_lhr: z.string().min(1, "Lahore service charge is required"),
+  gd_filing_kar: z.string().min(1, "Karachi GD filing coupon is required"),
+  gd_filing_lhr: z.string().min(1, "Lahore GD filing coupon is required"),
   sales_tax_kar: z.string().min(1, "Karachi sales tax rate is required"),
   sales_tax_lhr: z.string().min(1, "Lahore sales tax rate is required"),
 })
@@ -39,6 +41,8 @@ interface Company {
   name: string
   service_charges_kar: number
   service_charges_lhr: number
+  gd_filing_kar: number
+  gd_filing_lhr: number
   sales_tax_kar: number
   sales_tax_lhr: number
 }
@@ -59,6 +63,8 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
     defaultValues: {
       service_charges_kar: company.service_charges_kar.toString(),
       service_charges_lhr: company.service_charges_lhr.toString(),
+      gd_filing_kar: company.gd_filing_kar.toString(),
+      gd_filing_lhr: company.gd_filing_lhr.toString(),
       sales_tax_kar: company.sales_tax_kar.toString(),
       sales_tax_lhr: company.sales_tax_lhr.toString(),
     },
@@ -69,6 +75,8 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
       form.reset({
         service_charges_kar: company.service_charges_kar.toString(),
         service_charges_lhr: company.service_charges_lhr.toString(),
+        gd_filing_kar: company.gd_filing_kar.toString(),
+        gd_filing_lhr: company.gd_filing_lhr.toString(),
         sales_tax_kar: company.sales_tax_kar.toString(),
         sales_tax_lhr: company.sales_tax_lhr.toString(),
       })
@@ -84,6 +92,8 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
         .update({
           service_charges_kar: parseFloat(data.service_charges_kar),
           service_charges_lhr: parseFloat(data.service_charges_lhr),
+          gd_filing_kar: parseFloat(data.gd_filing_kar),
+          gd_filing_lhr: parseFloat(data.gd_filing_lhr),
           sales_tax_kar: parseFloat(data.sales_tax_kar),
           sales_tax_lhr: parseFloat(data.sales_tax_lhr),
         })
@@ -93,7 +103,7 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
 
       toast({
         title: "Success",
-        description: "Service charges and sales tax rates updated successfully",
+        description: "Service charges, GD filing coupon, and sales tax rates updated successfully",
       })
 
       setOpen(false)
@@ -164,6 +174,50 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
                             type="number"
                             step="0.01"
                             placeholder="Enter service charges for Lahore"
+                            {...field}
+                            disabled={loading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-medium mb-3">GD Filing Coupon</h3>
+                <div className="grid gap-4">
+                  <FormField
+                    control={form.control}
+                    name="gd_filing_kar"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Karachi GD Filing Coupon (PKR)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="Enter GD filing coupon for Karachi"
+                            {...field}
+                            disabled={loading}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="gd_filing_lhr"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Lahore GD Filing Coupon (PKR)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="Enter GD filing coupon for Lahore"
                             {...field}
                             disabled={loading}
                           />

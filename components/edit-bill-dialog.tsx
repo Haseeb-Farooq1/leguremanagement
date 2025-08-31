@@ -69,6 +69,8 @@ interface Company {
   service_charges_lhr: number
   sales_tax_kar: number
   sales_tax_lhr: number
+  gd_filing_kar: number
+  gd_filing_lhr: number
 }
 
 interface ExpenseItem {
@@ -85,6 +87,10 @@ interface BillExpense {
   paid_by_us: number
   sort_order: number
 }
+
+// Constants for expense types
+const SERVICE_CHARGES_LABEL = "Service charges"
+const GD_FILING_LABEL = "GD filing coupon"
 
 interface Bill {
   id: string
@@ -194,7 +200,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
     try {
       const { data, error } = await supabase
         .from("companies")
-        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr")
+        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr, gd_filing_kar, gd_filing_lhr")
         .order("name")
 
       if (error) {
@@ -301,6 +307,10 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
             ? selectedCompany.service_charges_kar 
             : selectedCompany.service_charges_lhr
           
+          const gdFilingAmount = city === "KAR" 
+            ? selectedCompany.gd_filing_kar 
+            : selectedCompany.gd_filing_lhr
+          
           const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
           const salesTaxType = `Sales Tax ${salesTaxRate}%`
           
@@ -323,6 +333,24 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                 expense_type: "Services charges",
                 paid_by_party: "0",
                 paid_by_us: serviceCharges.toString()
+              }
+              hasUpdates = true
+            }
+            
+            // Handle GD filing coupon
+            const gdFilingIndex = newExpenses.findIndex(expense => {
+              const expenseType = expense.expense_type.toLowerCase()
+              return expenseType.includes("gd filing") || 
+                     expenseType.includes("gd filling") ||
+                     expense.expense_type === GD_FILING_LABEL
+            })
+            
+            if (gdFilingIndex !== -1) {
+              newExpenses[gdFilingIndex] = {
+                ...newExpenses[gdFilingIndex],
+                expense_type: GD_FILING_LABEL,
+                paid_by_party: "0",
+                paid_by_us: gdFilingAmount.toString()
               }
               hasUpdates = true
             }
@@ -442,6 +470,36 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
           } : item
         ))
       }
+    } else if (value === GD_FILING_LABEL) {
+      // Auto-configure GD filing coupon based on current city and company
+      const companyId = form.getValues("company_id")
+      const city = form.getValues("city")
+      const selectedCompany = companies.find(c => c.id === companyId)
+      
+      if (selectedCompany && city) {
+        const gdFilingAmount = city === "KAR" 
+          ? selectedCompany.gd_filing_kar 
+          : selectedCompany.gd_filing_lhr
+        
+        setExpenses(expenses.map(item => 
+          item.id === id ? { 
+            ...item, 
+            expense_type: GD_FILING_LABEL,
+            paid_by_party: "0",
+            paid_by_us: gdFilingAmount.toString()
+          } : item
+        ))
+      } else {
+        // Fallback if no company/city selected
+        setExpenses(expenses.map(item => 
+          item.id === id ? { 
+            ...item, 
+            expense_type: GD_FILING_LABEL,
+            paid_by_party: "0",
+            paid_by_us: "750"
+          } : item
+        ))
+      }
     } else {
       updateExpenseItem(id, "expense_type", value)
     }
@@ -512,14 +570,19 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
       const expenseItems = expenses
         .filter(item => item.expense_type.trim() !== "")
         .map((item, index) => {
-          // Service charges and sales tax should always appear at the end
+          // GD filing first, service charges second to last, sales tax last
           const normalized = item.expense_type.toLowerCase()
+          const isGdFiling = normalized === GD_FILING_LABEL.toLowerCase() ||
+                            normalized.includes('gd filing') ||
+                            normalized.includes('gd filling')
           const isServiceCharges = normalized.includes('service charges') || 
                                   normalized.includes('services charges')
           const isSalesTax = normalized.includes('sales tax')
           
           let sortOrder = index
-          if (isServiceCharges) {
+          if (isGdFiling) {
+            sortOrder = -1 // GD filing coupon first (lowest number)
+          } else if (isServiceCharges) {
             sortOrder = 9998 // Service charges second to last
           } else if (isSalesTax) {
             sortOrder = 9999 // Sales tax always last

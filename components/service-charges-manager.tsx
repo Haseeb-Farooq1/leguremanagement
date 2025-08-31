@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Building2, MapPin } from "lucide-react"
 import { EditServiceChargesDialog } from "./edit-service-charges-dialog"
 import { GlobalSalesTaxDialog } from "./global-sales-tax-dialog"
+import { GlobalGdFilingDialog } from "./global-gd-filing-dialog"
 
 interface Company {
   id: string
@@ -16,6 +17,8 @@ interface Company {
   service_charges_lhr: number
   sales_tax_kar: number
   sales_tax_lhr: number
+  gd_filing_kar: number
+  gd_filing_lhr: number
 }
 
 export function ServiceChargesManager() {
@@ -28,7 +31,7 @@ export function ServiceChargesManager() {
       setLoading(true)
       const { data, error } = await supabase
         .from("companies")
-        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr")
+        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr, gd_filing_kar, gd_filing_lhr")
         .order("name")
 
       if (error) {
@@ -64,17 +67,24 @@ export function ServiceChargesManager() {
     <div className="space-y-6">
       <div className="flex justify-between items-start">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Service Charges & Sales Tax Management</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Service Charges, GD Filing & Sales Tax Management</h2>
           <p className="text-muted-foreground">
-            Manage service charges and sales tax rates for each company across different cities
+            Manage service charges, GD filing coupon amounts, and sales tax rates for each company across different cities
           </p>
         </div>
         {companies.length > 0 && (
-          <GlobalSalesTaxDialog
-            currentKarachiRate={companies[0]?.sales_tax_kar || 15}
-            currentLahoreRate={companies[0]?.sales_tax_lhr || 16}
-            onSuccess={handleServiceChargesUpdate}
-          />
+          <div className="flex gap-2">
+            <GlobalGdFilingDialog
+              currentKarachiAmount={companies[0]?.gd_filing_kar || 750}
+              currentLahoreAmount={companies[0]?.gd_filing_lhr || 750}
+              onSuccess={handleServiceChargesUpdate}
+            />
+            <GlobalSalesTaxDialog
+              currentKarachiRate={companies[0]?.sales_tax_kar || 15}
+              currentLahoreRate={companies[0]?.sales_tax_lhr || 16}
+              onSuccess={handleServiceChargesUpdate}
+            />
+          </div>
         )}
       </div>
 
@@ -113,6 +123,24 @@ export function ServiceChargesManager() {
                     <div className="text-sm font-medium text-muted-foreground">Lahore</div>
                     <Badge variant="secondary" className="w-full justify-center">
                       PKR {company.service_charges_lhr.toLocaleString()}
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+              
+              <div>
+                <h4 className="text-sm font-medium text-muted-foreground mb-2">GD Filing Coupon</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <div className="text-sm font-medium text-muted-foreground">Karachi</div>
+                    <Badge variant="secondary" className="w-full justify-center">
+                      PKR {company.gd_filing_kar.toLocaleString()}
+                    </Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-sm font-medium text-muted-foreground">Lahore</div>
+                    <Badge variant="secondary" className="w-full justify-center">
+                      PKR {company.gd_filing_lhr.toLocaleString()}
                     </Badge>
                   </div>
                 </div>

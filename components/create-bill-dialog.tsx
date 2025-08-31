@@ -69,6 +69,8 @@ interface Company {
   service_charges_lhr: number
   sales_tax_kar: number
   sales_tax_lhr: number
+  gd_filing_kar: number
+  gd_filing_lhr: number
 }
 
 interface ExpenseItem {
@@ -89,12 +91,13 @@ interface CreateBillDialogProps {
 // Use a single canonical label for service charges so the auto-added expense
 // matches an existing SelectItem and appears pre-selected.
 const SERVICE_CHARGES_LABEL = "Service charges"
+const GD_FILING_LABEL = "GD filing coupon"
 
 const defaultExpenseTypes = [
   "Custom duty as per GD Rs",
   "PRA duty as per receipt Rs", 
   "PSW Fee",
-  "GD filling coupon",
+  GD_FILING_LABEL,
   "CAA as per receipt",
   "Delivery Order charges as per receipt",
   "Warfage charges as per receipt",
@@ -181,8 +184,12 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
             ? selectedCompany.service_charges_kar 
             : selectedCompany.service_charges_lhr
           
+          const gdFilingAmount = city === "KAR" 
+            ? selectedCompany.gd_filing_kar 
+            : selectedCompany.gd_filing_lhr
+          
           const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
-          console.log("Service charges:", serviceCharges, "Sales tax rate:", salesTaxRate) // Debug log
+          console.log("Service charges:", serviceCharges, "GD filing:", gdFilingAmount, "Sales tax rate:", salesTaxRate) // Debug log
           const salesTaxType = `Sales Tax ${salesTaxRate}%`
           
           setExpenses(currentExpenses => {
@@ -215,6 +222,36 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                 expense_type: SERVICE_CHARGES_LABEL,
                 paid_by_party: "0",
                 paid_by_us: serviceCharges.toString(),
+                is_manual: false,
+                manual_type: ""
+              })
+              hasUpdates = true
+            }
+            
+            // Handle GD filing coupon
+            const gdFilingIndex = newExpenses.findIndex(expense => {
+              const expenseType = expense.expense_type.toLowerCase()
+              return expenseType.includes("gd filing") || 
+                     expenseType.includes("gd filling") ||
+                     expense.expense_type === GD_FILING_LABEL
+            })
+            
+            if (gdFilingIndex !== -1) {
+              // Update existing GD filing coupon
+              newExpenses[gdFilingIndex] = {
+                ...newExpenses[gdFilingIndex],
+                expense_type: GD_FILING_LABEL,
+                paid_by_party: "0",
+                paid_by_us: gdFilingAmount.toString()
+              }
+              hasUpdates = true
+            } else {
+              // Add new GD filing coupon at the top
+              newExpenses.unshift({
+                id: (Date.now() + 10).toString(),
+                expense_type: GD_FILING_LABEL,
+                paid_by_party: "0",
+                paid_by_us: gdFilingAmount.toString(),
                 is_manual: false,
                 manual_type: ""
               })
@@ -277,12 +314,26 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               ? selectedCompany.service_charges_kar 
               : selectedCompany.service_charges_lhr
             
+            const gdFilingAmount = city === "KAR" 
+              ? selectedCompany.gd_filing_kar 
+              : selectedCompany.gd_filing_lhr
+            
             const salesTaxRate = city === "KAR" ? selectedCompany.sales_tax_kar : selectedCompany.sales_tax_lhr
             const salesTaxType = `Sales Tax ${salesTaxRate}%`
             
             let newExpenses = [...currentExpenses]
             
-            // Always add service charges and sales tax (even if 0)
+            // Always add GD filing first, then service charges, then sales tax
+            // Add GD filing coupon first
+            newExpenses.push({
+              id: (Date.now() + 10).toString(),
+              expense_type: GD_FILING_LABEL,
+              paid_by_party: "0",
+              paid_by_us: (city === "KAR" ? selectedCompany.gd_filing_kar : selectedCompany.gd_filing_lhr).toString(),
+              is_manual: false,
+              manual_type: ""
+            })
+            
             // Add service charges
             newExpenses.push({
               id: Date.now().toString(),
@@ -315,7 +366,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
     try {
       const { data, error } = await supabase
         .from("companies")
-        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr")
+        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr, gd_filing_kar, gd_filing_lhr")
         .order("name")
 
       if (error) {
@@ -420,6 +471,40 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
           } : item
         ))
       }
+    } else if (value === GD_FILING_LABEL) {
+      // Auto-configure GD filing coupon based on current city and company
+      const companyId = form.getValues("company_id")
+      const city = form.getValues("city")
+      const selectedCompany = companies.find(c => c.id === companyId)
+      
+      if (selectedCompany && city) {
+        const gdFilingAmount = city === "KAR" 
+          ? selectedCompany.gd_filing_kar 
+          : selectedCompany.gd_filing_lhr
+        
+        setExpenses(expenses.map(item => 
+          item.id === id ? { 
+            ...item, 
+            is_manual: false, 
+            expense_type: GD_FILING_LABEL, 
+            manual_type: "",
+            paid_by_party: "0",
+            paid_by_us: gdFilingAmount.toString()
+          } : item
+        ))
+      } else {
+        // Fallback if no company/city selected
+        setExpenses(expenses.map(item => 
+          item.id === id ? { 
+            ...item, 
+            is_manual: false, 
+            expense_type: GD_FILING_LABEL, 
+            manual_type: "",
+            paid_by_party: "0",
+            paid_by_us: "750"
+          } : item
+        ))
+      }
     } else {
       setExpenses(expenses.map(item => 
         item.id === id ? { ...item, is_manual: false, expense_type: value, manual_type: "" } : item
@@ -489,14 +574,19 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         })
         .map((item, index) => {
           const expenseType = item.is_manual ? item.manual_type : item.expense_type
-          // Service charges and sales tax should always appear at the end
+          // GD filing coupon, service charges, and sales tax should appear in specific order
           const normalized = expenseType.toLowerCase()
+          const isGdFiling = normalized === GD_FILING_LABEL.toLowerCase() ||
+                            normalized.includes('gd filing') ||
+                            normalized.includes('gd filling')
           const isServiceCharges = normalized === SERVICE_CHARGES_LABEL.toLowerCase() ||
                                    normalized === 'services charges'
           const isSalesTax = normalized.includes('sales tax')
           
           let sortOrder = index
-          if (isServiceCharges) {
+          if (isGdFiling) {
+            sortOrder = -1 // GD filing coupon first (lowest number)
+          } else if (isServiceCharges) {
             sortOrder = 9998 // Service charges second to last
           } else if (isSalesTax) {
             sortOrder = 9999 // Sales tax always last
