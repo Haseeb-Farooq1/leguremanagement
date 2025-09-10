@@ -14,7 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User, DollarSign, Settings, Users } from "lucide-react"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User, DollarSign, Settings, Users, Eye, X } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface PendingBill {
@@ -49,6 +50,8 @@ export default function HomePage() {
   const [reviewAdvances, setReviewAdvances] = useState<PendingAdvance[]>([])
   const [loading, setLoading] = useState(false)
   const [authChecked, setAuthChecked] = useState(false)
+  const [viewingAdvance, setViewingAdvance] = useState<PendingAdvance | null>(null)
+  const [viewingBill, setViewingBill] = useState<PendingBill | null>(null)
   const { toast } = useToast()
   const { user, loading: authLoading, logout } = useAuth()
   const router = useRouter()
@@ -791,6 +794,79 @@ export default function HomePage() {
     }
   }
 
+  // Individual discard functions
+  const discardSpecificAdvance = async (advanceId: string) => {
+    try {
+      setLoading(true)
+      console.log("Discarding specific advance:", advanceId)
+
+      // Update advance status to 'deleted' to remove it from pending
+      const { error: updateError } = await supabase
+        .from("advances")
+        .update({ status: "deleted" })
+        .eq("id", advanceId)
+
+      if (updateError) {
+        console.error("Error updating advance status:", updateError)
+        throw updateError
+      }
+
+      console.log("Successfully discarded advance ID:", advanceId)
+
+      await fetchPendingAdvances()
+
+      toast({
+        title: "Success",
+        description: "Advance discarded successfully",
+      })
+    } catch (error: any) {
+      console.error("Error discarding advance:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to discard advance. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const discardSpecificBill = async (billId: string) => {
+    try {
+      setLoading(true)
+      console.log("Discarding specific bill:", billId)
+
+      // Update bill status to 'deleted' to remove it from pending
+      const { error: updateError } = await supabase
+        .from("bills")
+        .update({ status: "deleted" })
+        .eq("id", billId)
+
+      if (updateError) {
+        console.error("Error updating bill status:", updateError)
+        throw updateError
+      }
+
+      console.log("Successfully discarded bill ID:", billId)
+
+      await fetchPendingBills()
+
+      toast({
+        title: "Success",
+        description: "Bill discarded successfully",
+      })
+    } catch (error: any) {
+      console.error("Error discarding bill:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to discard bill. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
   // Authentication check - must be first useEffect to maintain hook order
   useEffect(() => {
     if (!authLoading && !authChecked) {
@@ -1028,10 +1104,31 @@ export default function HomePage() {
                     
                     <div className="space-y-2 max-h-32 overflow-y-auto">
                       {pendingBills.slice(0, 3).map((bill) => (
-                        <div key={bill.id} className="flex justify-between items-center text-sm">
-                          <span className="font-medium">Bill {bill.bill_no}</span>
+                        <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Bill {bill.bill_no}</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setViewingBill(bill)}
+                              className="h-6 w-6 p-0"
+                            >
+                              <Eye className="h-3 w-3" />
+                            </Button>
+                          </div>
                           <span className="text-muted-foreground">{bill.company_name}</span>
-                          <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => discardSpecificBill(bill.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
                         </div>
                       ))}
                       {pendingBills.length > 3 && (
@@ -1114,10 +1211,31 @@ export default function HomePage() {
                     
                     <div className="space-y-2 max-h-32 overflow-y-auto">
                       {pendingAdvances.slice(0, 3).map((advance) => (
-                        <div key={advance.id} className="flex justify-between items-center text-sm">
-                          <span className="font-medium">Advance Payment</span>
+                        <div key={advance.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Advance Payment</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setViewingAdvance(advance)}
+                              className="h-6 w-6 p-0"
+                            >
+                              <Eye className="h-3 w-3" />
+                            </Button>
+                          </div>
                           <span className="text-muted-foreground">{advance.company_name}</span>
-                          <span className="font-medium">Rs {advance.amount.toFixed(2)}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Rs {advance.amount.toFixed(2)}</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => discardSpecificAdvance(advance.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
                         </div>
                       ))}
                       {pendingAdvances.length > 3 && (
@@ -1172,6 +1290,173 @@ export default function HomePage() {
           )}
         </Tabs>
       </div>
+
+      {/* Advance Preview Dialog */}
+      {viewingAdvance && (
+        <Dialog open={!!viewingAdvance} onOpenChange={() => setViewingAdvance(null)}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5" />
+                Advance Payment Preview
+              </DialogTitle>
+              <DialogDescription>
+                Review advance details before adding to ledger
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Advance Details</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-sm text-muted-foreground">Client</div>
+                      <div className="font-medium">{viewingAdvance.company_name}</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-muted-foreground">Amount</div>
+                      <div className="text-xl font-bold text-green-600">
+                        Rs {viewingAdvance.amount.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-sm text-muted-foreground">Date</div>
+                    <div className="font-medium">
+                      {new Date(viewingAdvance.date).toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric"
+                      })}
+                    </div>
+                  </div>
+
+                  {viewingAdvance.description && (
+                    <div>
+                      <div className="text-sm text-muted-foreground">Description</div>
+                      <div className="font-medium">{viewingAdvance.description}</div>
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="text-sm text-muted-foreground">Status</div>
+                    <Badge variant="secondary">Pending Addition to Ledger</Badge>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex gap-2">
+                <Button
+                  onClick={async () => {
+                    setViewingAdvance(null)
+                    await discardSpecificAdvance(viewingAdvance.id)
+                  }}
+                  variant="outline"
+                  disabled={loading}
+                  className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
+                >
+                  <X className="h-4 w-4" />
+                  {loading ? "Discarding..." : "Discard"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Bill Preview Dialog */}
+      {viewingBill && (
+        <Dialog open={!!viewingBill} onOpenChange={() => setViewingBill(null)}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                Bill Preview
+              </DialogTitle>
+              <DialogDescription>
+                Review bill details before adding to ledger
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Bill Details</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-sm text-muted-foreground">Bill No.</div>
+                      <div className="font-medium">{viewingBill.bill_no}</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-muted-foreground">Client</div>
+                      <div className="font-medium">{viewingBill.company_name}</div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-sm text-muted-foreground">Date</div>
+                      <div className="font-medium">
+                        {new Date(viewingBill.date).toLocaleDateString("en-GB", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric"
+                        })}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-muted-foreground">Total Amount</div>
+                      <div className="text-xl font-bold text-blue-600">
+                        Rs {viewingBill.total_amount.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-sm text-muted-foreground">Balance Amount</div>
+                    <div className="font-medium text-red-600">
+                      Rs {viewingBill.balance_amount.toFixed(2)}
+                    </div>
+                  </div>
+
+                  {viewingBill.description && (
+                    <div>
+                      <div className="text-sm text-muted-foreground">Description</div>
+                      <div className="font-medium">{viewingBill.description}</div>
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="text-sm text-muted-foreground">Status</div>
+                    <Badge variant="secondary">Pending Addition to Ledger</Badge>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex gap-2">
+                <Button
+                  onClick={async () => {
+                    setViewingBill(null)
+                    await discardSpecificBill(viewingBill.id)
+                  }}
+                  variant="outline"
+                  disabled={loading}
+                  className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
+                >
+                  <X className="h-4 w-4" />
+                  {loading ? "Discarding..." : "Discard"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

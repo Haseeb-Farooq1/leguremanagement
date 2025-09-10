@@ -33,6 +33,7 @@ interface Company {
 interface Advance {
   id: string
   company_id: string
+  advance_no: string
   date: string
   amount: number
   description: string | null

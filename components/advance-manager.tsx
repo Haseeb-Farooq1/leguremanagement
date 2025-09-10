@@ -29,6 +29,7 @@ interface Company {
 interface Advance {
   id: string
   company_id: string
+  advance_no: string
   date: string
   amount: number
   description: string | null
@@ -198,6 +199,7 @@ export function AdvanceManager() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead>Advance No.</TableHead>
                     <TableHead>Company</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Amount</TableHead>
@@ -209,6 +211,9 @@ export function AdvanceManager() {
                 <TableBody>
                   {advances.map((advance) => (
                     <TableRow key={advance.id}>
+                      <TableCell className="font-mono text-sm">
+                        {advance.advance_no || `ADV-${advance.id.substring(0, 8)}`}
+                      </TableCell>
                       <TableCell className="font-medium">{advance.company.name}</TableCell>
                       <TableCell>{formatDate(advance.date)}</TableCell>
                       <TableCell className="font-medium">Rs {advance.amount.toFixed(2)}</TableCell>

@@ -22,10 +22,12 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { Settings, Pencil } from "lucide-react"
+import { Settings, Pencil, Building2, MapPin } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 const serviceChargesSchema = z.object({
+  name: z.string().min(1, "Company name is required"),
+  location: z.string().optional(),
   service_charges_kar: z.string().min(1, "Karachi service charge is required"),
   service_charges_lhr: z.string().min(1, "Lahore service charge is required"),
   gd_filing_kar: z.string().min(1, "Karachi GD filing coupon is required"),
@@ -39,6 +41,7 @@ type ServiceChargesFormValues = z.infer<typeof serviceChargesSchema>
 interface Company {
   id: string
   name: string
+  location: string | null
   service_charges_kar: number
   service_charges_lhr: number
   gd_filing_kar: number
@@ -61,6 +64,8 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
   const form = useForm<ServiceChargesFormValues>({
     resolver: zodResolver(serviceChargesSchema),
     defaultValues: {
+      name: company.name,
+      location: company.location || "",
       service_charges_kar: company.service_charges_kar.toString(),
       service_charges_lhr: company.service_charges_lhr.toString(),
       gd_filing_kar: company.gd_filing_kar.toString(),
@@ -73,6 +78,8 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
   useEffect(() => {
     if (open) {
       form.reset({
+        name: company.name,
+        location: company.location || "",
         service_charges_kar: company.service_charges_kar.toString(),
         service_charges_lhr: company.service_charges_lhr.toString(),
         gd_filing_kar: company.gd_filing_kar.toString(),
@@ -90,6 +97,8 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
       const { error } = await supabase
         .from("companies")
         .update({
+          name: data.name,
+          location: data.location || null,
           service_charges_kar: parseFloat(data.service_charges_kar),
           service_charges_lhr: parseFloat(data.service_charges_lhr),
           gd_filing_kar: parseFloat(data.gd_filing_kar),
@@ -103,7 +112,7 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
 
       toast({
         title: "Success",
-        description: "Service charges, GD filing coupon, and sales tax rates updated successfully",
+        description: "Company details and service charges updated successfully",
       })
 
       setOpen(false)
@@ -129,7 +138,7 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
           Edit Configuration
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[450px]">
+      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5" />
@@ -138,24 +147,74 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-sm font-medium mb-3">Service Charges</h3>
-                <div className="grid gap-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <div className="space-y-6">
+              <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                <h3 className="text-lg font-semibold mb-4 text-blue-800 flex items-center gap-2">
+                  <Building2 className="h-5 w-5" />
+                  Company Information
+                </h3>
+                <div className="grid gap-6">
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-medium">Company Name *</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Enter company name"
+                            {...field}
+                            disabled={loading}
+                            className="h-11"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="location"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-medium flex items-center gap-2">
+                          <MapPin className="h-4 w-4" />
+                          Location (Optional)
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Enter company location"
+                            {...field}
+                            disabled={loading}
+                            className="h-11"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                <h3 className="text-lg font-semibold mb-4 text-green-800">Service Charges</h3>
+                <div className="grid md:grid-cols-2 gap-6">
                   <FormField
                     control={form.control}
                     name="service_charges_kar"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Karachi Service Charges (PKR)</FormLabel>
+                        <FormLabel className="text-sm font-medium">Karachi Service Charges (PKR)</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             step="0.01"
-                            placeholder="Enter service charges for Karachi"
+                            placeholder="Enter Karachi charges"
                             {...field}
                             disabled={loading}
+                            className="h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -168,14 +227,15 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
                     name="service_charges_lhr"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Lahore Service Charges (PKR)</FormLabel>
+                        <FormLabel className="text-sm font-medium">Lahore Service Charges (PKR)</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             step="0.01"
-                            placeholder="Enter service charges for Lahore"
+                            placeholder="Enter Lahore charges"
                             {...field}
                             disabled={loading}
+                            className="h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -185,22 +245,23 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
                 </div>
               </div>
 
-              <div>
-                <h3 className="text-sm font-medium mb-3">GD Filing Coupon</h3>
-                <div className="grid gap-4">
+              <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
+                <h3 className="text-lg font-semibold mb-4 text-orange-800">GD Filing Coupon</h3>
+                <div className="grid md:grid-cols-2 gap-6">
                   <FormField
                     control={form.control}
                     name="gd_filing_kar"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Karachi GD Filing Coupon (PKR)</FormLabel>
+                        <FormLabel className="text-sm font-medium">Karachi GD Filing Coupon (PKR)</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             step="0.01"
-                            placeholder="Enter GD filing coupon for Karachi"
+                            placeholder="Enter Karachi GD filing"
                             {...field}
                             disabled={loading}
+                            className="h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -212,14 +273,15 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
                     name="gd_filing_lhr"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Lahore GD Filing Coupon (PKR)</FormLabel>
+                        <FormLabel className="text-sm font-medium">Lahore GD Filing Coupon (PKR)</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             step="0.01"
-                            placeholder="Enter GD filing coupon for Lahore"
+                            placeholder="Enter Lahore GD filing"
                             {...field}
                             disabled={loading}
+                            className="h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -229,22 +291,23 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
                 </div>
               </div>
 
-              <div>
-                <h3 className="text-sm font-medium mb-3">Sales Tax Rates</h3>
-                <div className="grid gap-4">
+              <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
+                <h3 className="text-lg font-semibold mb-4 text-purple-800">Sales Tax Rates</h3>
+                <div className="grid md:grid-cols-2 gap-6">
                   <FormField
                     control={form.control}
                     name="sales_tax_kar"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Karachi Sales Tax Rate (%)</FormLabel>
+                        <FormLabel className="text-sm font-medium">Karachi Sales Tax Rate (%)</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             step="0.01"
-                            placeholder="Enter sales tax rate for Karachi"
+                            placeholder="Enter Karachi tax rate"
                             {...field}
                             disabled={loading}
+                            className="h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -257,14 +320,15 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
                     name="sales_tax_lhr"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Lahore Sales Tax Rate (%)</FormLabel>
+                        <FormLabel className="text-sm font-medium">Lahore Sales Tax Rate (%)</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             step="0.01"
-                            placeholder="Enter sales tax rate for Lahore"
+                            placeholder="Enter Lahore tax rate"
                             {...field}
                             disabled={loading}
+                            className="h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -275,23 +339,31 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
               </div>
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-3 pt-6 border-t border-gray-200">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setOpen(false)}
                 disabled={loading}
+                className="px-6 py-2 h-11"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={loading}>
+              <Button 
+                type="submit" 
+                disabled={loading}
+                className="px-6 py-2 h-11 bg-blue-600 hover:bg-blue-700"
+              >
                 {loading ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
                     Updating...
                   </>
                 ) : (
-                  "Update Configuration"
+                  <>
+                    <Settings className="w-4 h-4 mr-2" />
+                    Update Configuration
+                  </>
                 )}
               </Button>
             </div>

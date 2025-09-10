@@ -25,6 +25,7 @@ interface Company {
 interface Advance {
   id: string
   company_id: string
+  advance_no: string
   date: string
   amount: number
   description: string | null
@@ -170,6 +171,16 @@ export function ViewAdvanceDialog({ open, onOpenChange, advanceId }: ViewAdvance
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-muted-foreground" />
+                  <div>
+                    <div className="text-sm text-muted-foreground">Advance No.</div>
+                    <div className="font-mono font-medium">
+                      {advance.advance_no || `ADV-${advance.id.substring(0, 8)}`}
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <div className="text-sm text-muted-foreground">Date</div>
@@ -178,7 +189,9 @@ export function ViewAdvanceDialog({ open, onOpenChange, advanceId }: ViewAdvance
                     </div>
                   </div>
                 </div>
-                
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">                
                 <div className="flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-muted-foreground" />
                   <div>
@@ -191,16 +204,14 @@ export function ViewAdvanceDialog({ open, onOpenChange, advanceId }: ViewAdvance
                     )}
                   </div>
                 </div>
-              </div>
 
-              <Separator />
-
-              <div className="flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-muted-foreground" />
-                <div>
-                  <div className="text-sm text-muted-foreground">Advance Amount</div>
-                  <div className="text-2xl font-bold text-green-600">
-                    Rs {advance.amount.toFixed(2)}
+                <div className="flex items-center gap-2">
+                  <DollarSign className="h-4 w-4 text-muted-foreground" />
+                  <div>
+                    <div className="text-sm text-muted-foreground">Advance Amount</div>
+                    <div className="text-2xl font-bold text-green-600">
+                      Rs {advance.amount.toFixed(2)}
+                    </div>
                   </div>
                 </div>
               </div>

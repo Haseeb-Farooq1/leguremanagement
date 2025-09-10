@@ -293,6 +293,9 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
   }
 
   // Auto-update service charges and sales tax when company or city changes
+  // DISABLED: Bills should not be auto-updated when editing existing bills
+  // This prevents unwanted changes to bills when service charge configurations are modified
+  /*
   useEffect(() => {
     const subscription = form.watch((value, { name }) => {
       const companyId = value.company_id
@@ -393,6 +396,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
 
     return () => subscription.unsubscribe()
   }, [form, companies])
+  */
 
   const addExpenseItem = () => {
     // Find service charges and sales tax items

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -42,11 +42,7 @@ export function ClientsSummaryReport() {
   const { toast } = useToast()
   const supabase = createClient()
 
-  useEffect(() => {
-    fetchCompanySummary()
-  }, [])
-
-  const fetchCompanySummary = async () => {
+  const fetchCompanySummary = useCallback(async () => {
     try {
       setLoading(true)
 
@@ -63,11 +59,24 @@ export function ClientsSummaryReport() {
       const summaries: CompanySummary[] = []
 
       for (const company of companiesData || []) {
-        // Fetch bills for this company
+        // Fetch transactions (ledger entries) for this company
+        const { data: transactionsData, error: transactionsError } = await supabase
+          .from("transactions")
+          .select("description, receipt_amount, payment_amount, transaction_date, balance")
+          .eq("company_id", company.id)
+          .order("transaction_date", { ascending: false })
+
+        if (transactionsError) {
+          console.error("Error fetching transactions for company:", company.id, transactionsError)
+          continue
+        }
+
+        // Also fetch bills that are in the ledger (status = 'sent') for location context
         const { data: billsData, error: billsError } = await supabase
           .from("bills")
-          .select("total_amount, balance_amount, advance_amount, date, city")
+          .select("bill_no, total_amount, balance_amount, date, city")
           .eq("company_id", company.id)
+          .eq("status", "sent") // Only include bills that are in the ledger
           .order("date", { ascending: false })
 
         if (billsError) {
@@ -75,53 +84,48 @@ export function ClientsSummaryReport() {
           continue
         }
 
-        // Fetch advances for this company
-        const { data: advancesData, error: advancesError } = await supabase
-          .from("advances")
-          .select("amount, date")
-          .eq("company_id", company.id)
+        // Calculate totals from actual ledger transactions
+        const totalReceipts = transactionsData?.reduce((sum, transaction) => sum + (transaction.receipt_amount || 0), 0) || 0
+        const totalPayments = transactionsData?.reduce((sum, transaction) => sum + (transaction.payment_amount || 0), 0) || 0
+        
+        // Get the final balance from the most recent transaction
+        const finalBalance = transactionsData && transactionsData.length > 0 ? transactionsData[0].balance : 0
 
-        if (advancesError) {
-          console.error("Error fetching advances for company:", company.id, advancesError)
-          continue
-        }
+        // Count bills from transactions (transactions with receipt amounts are typically bills)
+        const billTransactions = transactionsData?.filter(t => t.receipt_amount > 0) || []
 
-        // Calculate totals
-        const totalBillAmount = billsData?.reduce((sum, bill) => sum + bill.total_amount, 0) || 0
-        const totalAdvanceAmount = billsData?.reduce((sum, bill) => sum + (bill.advance_amount || 0), 0) || 0
-        const totalAdvancePayments = advancesData?.reduce((sum, advance) => sum + advance.amount, 0) || 0
-        const totalAdvances = totalAdvanceAmount + totalAdvancePayments
-        const totalBalance = billsData?.reduce((sum, bill) => sum + bill.balance_amount, 0) || 0
-        const totalReceived = totalBillAmount - totalBalance
+        // Get latest dates and bill location from transactions
+        const lastBillTransaction = billTransactions.length > 0 ? billTransactions[0] : null
+        const lastBillDate = lastBillTransaction ? lastBillTransaction.transaction_date : null
 
-        // Get latest dates and bill location
-        const lastBillDate = billsData && billsData.length > 0 
-          ? billsData.reduce((latest, bill) => new Date(bill.date) > new Date(latest) ? bill.date : latest, billsData[0].date)
-          : null
-
-        // Get the most recent bill's city (since bills are ordered by date desc, first one is most recent)
+        // Get the most recent bill's city from bills table for location context
         const mostRecentBillLocation = billsData && billsData.length > 0 ? billsData[0].city : null
-
-        const lastAdvanceDate = advancesData && advancesData.length > 0
-          ? advancesData.reduce((latest, advance) => new Date(advance.date) > new Date(latest) ? advance.date : latest, advancesData[0].date)
-          : null
 
         summaries.push({
           id: company.id,
           name: company.name,
           location: company.location,
           billLocation: mostRecentBillLocation,
-          totalBills: billsData?.length || 0,
-          totalBillAmount,
-          totalAdvances,
-          totalReceived,
-          totalBalance,
+          totalBills: billTransactions.length,
+          totalBillAmount: totalReceipts, // Total receipts from ledger
+          totalAdvances: totalPayments, // Total payments from ledger  
+          totalReceived: totalReceipts - Math.abs(finalBalance), // Amount actually received
+          totalBalance: Math.abs(finalBalance), // Outstanding balance
           lastBillDate,
-          lastAdvanceDate
+          lastAdvanceDate: null // Not easily derivable from current transaction structure
         })
       }
 
       setCompanies(summaries)
+
+      // Show success toast for automatic updates (only if not initial load)
+      if (summaries.length > 0) {
+        toast({
+          title: "Client Summary Updated",
+          description: "Data refreshed from ledger transactions",
+          duration: 3000,
+        })
+      }
 
     } catch (error: any) {
       console.error("Error fetching company summary:", error)
@@ -133,7 +137,97 @@ export function ClientsSummaryReport() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [supabase, toast])
+
+  useEffect(() => {
+    fetchCompanySummary()
+  }, [fetchCompanySummary])
+
+  // Real-time subscription to update client summary when ledger changes
+  useEffect(() => {
+    // Set up real-time subscription for bills table
+    const billsSubscription = supabase
+      .channel('bills-changes-summary')
+      .on(
+        'postgres_changes',
+        {
+          event: '*', // Listen to all events (INSERT, UPDATE, DELETE)
+          schema: 'public',
+          table: 'bills'
+        },
+        (payload) => {
+          console.log('Bills table change detected in client summary:', payload)
+          // Show a toast notification about the update
+          toast({
+            title: "Data Updated",
+            description: "Client summary refreshed due to bill changes",
+            duration: 2000,
+          })
+          // Refetch client summary when any bill changes occur
+          setTimeout(() => {
+            fetchCompanySummary()
+          }, 500) // Small delay to ensure data is committed
+        }
+      )
+      .subscribe()
+
+    const advancesSubscription = supabase
+      .channel('advances-changes-summary')
+      .on(
+        'postgres_changes',
+        {
+          event: '*', // Listen to all events (INSERT, UPDATE, DELETE)
+          schema: 'public',
+          table: 'advances'
+        },
+        (payload) => {
+          console.log('Advances table change detected in client summary:', payload)
+          // Show a toast notification about the update
+          toast({
+            title: "Data Updated",
+            description: "Client summary refreshed due to advance changes",
+            duration: 2000,
+          })
+          // Refetch client summary when any advance changes occur
+          setTimeout(() => {
+            fetchCompanySummary()
+          }, 500) // Small delay to ensure data is committed
+        }
+      )
+      .subscribe()
+
+    const transactionsSubscription = supabase
+      .channel('transactions-changes-summary')
+      .on(
+        'postgres_changes',
+        {
+          event: '*', // Listen to all events (INSERT, UPDATE, DELETE)
+          schema: 'public',
+          table: 'transactions'
+        },
+        (payload) => {
+          console.log('Transactions table change detected in client summary:', payload)
+          // Show a toast notification about the update
+          toast({
+            title: "Ledger Updated",
+            description: "Client summary refreshed due to ledger changes",
+            duration: 2000,
+          })
+          // Refetch client summary when ledger transactions change
+          setTimeout(() => {
+            fetchCompanySummary()
+          }, 500) // Small delay to ensure data is committed
+        }
+      )
+      .subscribe()
+
+    // Cleanup subscriptions on unmount
+    return () => {
+      supabase.removeChannel(billsSubscription)
+      supabase.removeChannel(advancesSubscription)
+      supabase.removeChannel(transactionsSubscription)
+    }
+  }, [supabase, fetchCompanySummary, toast])
 
   const filteredCompanies = useMemo(() => {
     if (!searchTerm) return companies
@@ -310,7 +404,7 @@ export function ClientsSummaryReport() {
         <div>
           <h2 className="text-2xl font-bold">Clients Summary Report</h2>
           <p className="text-muted-foreground">
-            Overview of all clients with their bills, advances, and balances
+            Overview of all clients based on finalized bills and advances (status: sent)
           </p>
         </div>
         <Button onClick={fetchCompanySummary} variant="outline">
@@ -320,7 +414,7 @@ export function ClientsSummaryReport() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 print-summary-cards">
           <Card className="print-summary-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Bills</CardTitle>
+              <CardTitle className="text-sm font-medium">Sent Bills</CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -399,7 +493,7 @@ export function ClientsSummaryReport() {
                     <TableHead className="text-center">S.NO</TableHead>
                     <TableHead>Client Name</TableHead>
                     <TableHead>Location</TableHead>
-                    <TableHead className="text-center">Bills</TableHead>
+                    <TableHead className="text-center">Sent Bills</TableHead>
                     <TableHead className="text-right">Bill Amount</TableHead>
                     <TableHead className="text-right">Advances</TableHead>
                     <TableHead className="text-right">Received</TableHead>

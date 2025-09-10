@@ -97,12 +97,31 @@ export function CreateAdvanceDialog({ open, onOpenChange, onSuccess }: CreateAdv
     try {
       setLoading(true)
 
+      // Generate unique advance number based on timestamp and random number
+      const advanceNo = `ADV-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`
+
       const advanceData = {
         company_id: formData.company_id,
         date: formData.date,
         amount: parseFloat(formData.amount),
         description: formData.description || null,
-        status: "pending_review", // New advances go to pending review like bills
+        status: "draft", // New advances start as draft like bills
+      }
+
+      // Only add advance_no if the column exists (for backwards compatibility)
+      try {
+        // First, check if advance_no column exists by trying to query it
+        const { error: checkError } = await supabase
+          .from("advances")
+          .select("advance_no")
+          .limit(1)
+        
+        if (!checkError) {
+          // Column exists, add advance_no
+          (advanceData as any).advance_no = advanceNo
+        }
+      } catch (e) {
+        console.log("advance_no column doesn't exist, skipping...")
       }
 
       const { error } = await supabase
