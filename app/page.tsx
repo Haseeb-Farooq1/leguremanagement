@@ -867,6 +867,143 @@ export default function HomePage() {
     }
   }
 
+  // Batch discard functions
+  const discardReviewBills = async () => {
+    try {
+      setLoading(true)
+      console.log("Discarding all review bills")
+
+      // Update all review bills status to 'deleted'
+      const { error: updateError } = await supabase
+        .from("bills")
+        .update({ status: "deleted" })
+        .eq("status", "pending_review")
+
+      if (updateError) {
+        console.error("Error discarding review bills:", updateError)
+        throw updateError
+      }
+
+      await fetchReviewBills()
+
+      toast({
+        title: "Success",
+        description: "All review bills discarded successfully",
+      })
+    } catch (error: any) {
+      console.error("Error discarding review bills:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to discard review bills. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const discardPendingBills = async () => {
+    try {
+      setLoading(true)
+      console.log("Discarding all pending bills")
+
+      // Update all pending bills status to 'deleted'
+      const { error: updateError } = await supabase
+        .from("bills")
+        .update({ status: "deleted" })
+        .eq("status", "draft")
+
+      if (updateError) {
+        console.error("Error discarding pending bills:", updateError)
+        throw updateError
+      }
+
+      await fetchPendingBills()
+
+      toast({
+        title: "Success",
+        description: "All pending bills discarded successfully",
+      })
+    } catch (error: any) {
+      console.error("Error discarding pending bills:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to discard pending bills. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const discardReviewAdvances = async () => {
+    try {
+      setLoading(true)
+      console.log("Discarding all review advances")
+
+      // Update all review advances status to 'deleted'
+      const { error: updateError } = await supabase
+        .from("advances")
+        .update({ status: "deleted" })
+        .eq("status", "pending_review")
+
+      if (updateError) {
+        console.error("Error discarding review advances:", updateError)
+        throw updateError
+      }
+
+      await fetchReviewAdvances()
+
+      toast({
+        title: "Success",
+        description: "All review advances discarded successfully",
+      })
+    } catch (error: any) {
+      console.error("Error discarding review advances:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to discard review advances. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const discardPendingAdvances = async () => {
+    try {
+      setLoading(true)
+      console.log("Discarding all pending advances")
+
+      // Update all pending advances status to 'deleted'
+      const { error: updateError } = await supabase
+        .from("advances")
+        .update({ status: "deleted" })
+        .eq("status", "draft")
+
+      if (updateError) {
+        console.error("Error discarding pending advances:", updateError)
+        throw updateError
+      }
+
+      await fetchPendingAdvances()
+
+      toast({
+        title: "Success",
+        description: "All pending advances discarded successfully",
+      })
+    } catch (error: any) {
+      console.error("Error discarding pending advances:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to discard pending advances. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
   // Authentication check - must be first useEffect to maintain hook order
   useEffect(() => {
     if (!authLoading && !authChecked) {
@@ -1067,21 +1204,51 @@ export default function HomePage() {
                             <Badge variant={bill.action_type === 'new' ? 'default' : 'secondary'} className="text-xs">
                               {bill.action_type === 'new' ? 'New' : 'Updated'}
                             </Badge>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setViewingBill(bill)}
+                              className="h-6 w-6 p-0"
+                            >
+                              <Eye className="h-3 w-3" />
+                            </Button>
                           </div>
                           <span className="text-muted-foreground">{bill.company_name}</span>
-                          <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => discardSpecificBill(bill.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
                         </div>
                       ))}
                     </div>
 
-                    <Button 
-                      onClick={approveReviewBills}
-                      disabled={loading}
-                      className="w-full flex items-center gap-2"
-                    >
-                      <CheckCircle className="h-4 w-4" />
-                      {loading ? "Approving..." : `Approve & Add ${reviewBills.length} Bill(s) to Ledger`}
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button 
+                        onClick={approveReviewBills}
+                        disabled={loading}
+                        className="flex-1 flex items-center gap-2"
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                        {loading ? "Approving..." : `Approve & Add ${reviewBills.length} Bill(s) to Ledger`}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={discardReviewBills}
+                        disabled={loading}
+                        className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
+                      >
+                        <X className="h-4 w-4" />
+                        {loading ? "Discarding..." : `Discard ${reviewBills.length} Bill(s)`}
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -1138,14 +1305,25 @@ export default function HomePage() {
                       )}
                     </div>
 
-                    <Button 
-                      onClick={addBillsToLedger}
-                      disabled={loading}
-                      className="w-full flex items-center gap-2"
-                    >
-                      <CheckCircle className="h-4 w-4" />
-                      {loading ? "Adding to Ledger..." : `Add ${pendingBills.length} Bill(s) to Ledger`}
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button 
+                        onClick={addBillsToLedger}
+                        disabled={loading}
+                        className="flex-1 flex items-center gap-2"
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                        {loading ? "Adding to Ledger..." : `Add ${pendingBills.length} Bill(s) to Ledger`}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={discardPendingBills}
+                        disabled={loading}
+                        className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
+                      >
+                        <X className="h-4 w-4" />
+                        {loading ? "Discarding..." : `Discard ${pendingBills.length} Bill(s)`}
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -1174,21 +1352,51 @@ export default function HomePage() {
                             <Badge variant={advance.action_type === 'new' ? 'default' : 'secondary'} className="text-xs">
                               {advance.action_type === 'new' ? 'New' : 'Updated'}
                             </Badge>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setViewingAdvance(advance)}
+                              className="h-6 w-6 p-0"
+                            >
+                              <Eye className="h-3 w-3" />
+                            </Button>
                           </div>
                           <span className="text-muted-foreground">{advance.company_name}</span>
-                          <span className="font-medium">Rs {advance.amount.toFixed(2)}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Rs {advance.amount.toFixed(2)}</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => discardSpecificAdvance(advance.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
                         </div>
                       ))}
                     </div>
 
-                    <Button 
-                      onClick={approveReviewAdvances}
-                      disabled={loading}
-                      className="w-full flex items-center gap-2"
-                    >
-                      <CheckCircle className="h-4 w-4" />
-                      {loading ? "Approving..." : `Approve & Add ${reviewAdvances.length} Advance(s) to Ledger`}
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button 
+                        onClick={approveReviewAdvances}
+                        disabled={loading}
+                        className="flex-1 flex items-center gap-2"
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                        {loading ? "Approving..." : `Approve & Add ${reviewAdvances.length} Advance(s) to Ledger`}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={discardReviewAdvances}
+                        disabled={loading}
+                        className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
+                      >
+                        <X className="h-4 w-4" />
+                        {loading ? "Discarding..." : `Discard ${reviewAdvances.length} Advance(s)`}
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -1245,14 +1453,25 @@ export default function HomePage() {
                       )}
                     </div>
 
-                    <Button 
-                      onClick={addAdvancesToLedger}
-                      disabled={loading}
-                      className="w-full flex items-center gap-2"
-                    >
-                      <CheckCircle className="h-4 w-4" />
-                      {loading ? "Adding to Ledger..." : `Add ${pendingAdvances.length} Advance(s) to Ledger`}
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button 
+                        onClick={addAdvancesToLedger}
+                        disabled={loading}
+                        className="flex-1 flex items-center gap-2"
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                        {loading ? "Adding to Ledger..." : `Add ${pendingAdvances.length} Advance(s) to Ledger`}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={discardPendingAdvances}
+                        disabled={loading}
+                        className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
+                      >
+                        <X className="h-4 w-4" />
+                        {loading ? "Discarding..." : `Discard ${pendingAdvances.length} Advance(s)`}
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
