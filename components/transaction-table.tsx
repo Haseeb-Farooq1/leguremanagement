@@ -297,11 +297,11 @@ export function TransactionTable({ company }: TransactionTableProps) {
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="text-center p-4 bg-green-50 rounded-lg border border-green-200">
-                <div className="text-sm text-green-600 font-medium">Total Receipts</div>
+                <div className="text-sm text-green-600 font-medium">Total Bill Amount</div>
                 <div className="text-2xl font-bold text-green-700">{formatCurrency(summary.totalReceipts)}</div>
               </div>
               <div className="text-center p-4 bg-red-50 rounded-lg border border-red-200">
-                <div className="text-sm text-red-600 font-medium">Total Payments</div>
+                <div className="text-sm text-red-600 font-medium">Total Payments Received</div>
                 <div className="text-2xl font-bold text-red-700">{formatCurrency(summary.totalPayments)}</div>
               </div>
               <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
@@ -338,8 +338,8 @@ export function TransactionTable({ company }: TransactionTableProps) {
                     <TableHead className="w-20 font-semibold">TYPE</TableHead>
                     <TableHead className="w-28 font-semibold">BILL NUMBER</TableHead>
                     <TableHead className="font-semibold">DESCRIPTION</TableHead>
-                    <TableHead className="w-32 text-right font-semibold">RECEIPT</TableHead>
-                    <TableHead className="w-32 text-right font-semibold">PAYMENTS</TableHead>
+                    <TableHead className="w-32 text-right font-semibold">BILL AMOUNT</TableHead>
+                    <TableHead className="w-32 text-right font-semibold">PAYMENTS RECEIVED</TableHead>
                     <TableHead className="w-32 text-right font-semibold">BALANCE</TableHead>
                     <TableHead className="w-24 text-center font-semibold no-print">ACTIONS</TableHead>
                   </TableRow>

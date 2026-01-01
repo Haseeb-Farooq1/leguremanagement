@@ -34,12 +34,13 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
     email: "",
     service_charges_kar: "",
     service_charges_lhr: "",
+    opening_balance: "",
   })
   const { toast } = useToast()
   const supabase = createClient()
 
   const resetForm = () => {
-    setFormData({ name: "", location: "", email: "", service_charges_kar: "", service_charges_lhr: "" })
+    setFormData({ name: "", location: "", email: "", service_charges_kar: "", service_charges_lhr: "", opening_balance: "" })
     setSuccess(false)
   }
 
@@ -74,6 +75,7 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
         email: formData.email.trim() || null,
         service_charges_kar: formData.service_charges_kar ? parseFloat(formData.service_charges_kar) : 0,
         service_charges_lhr: formData.service_charges_lhr ? parseFloat(formData.service_charges_lhr) : 0,
+        opening_balance: formData.opening_balance ? parseFloat(formData.opening_balance) : 0,
         gd_filing_kar: 500.00,
         gd_filing_lhr: 500.00,
         sales_tax_kar: 15.00,
@@ -115,6 +117,44 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
       }
 
       console.log("Company created successfully:", data)
+
+      // Create initial transaction for opening balance if provided
+      const openingBalanceValue = formData.opening_balance ? parseFloat(formData.opening_balance) : 0
+      if (openingBalanceValue !== 0) {
+        // Get the next serial number for this company
+        const { data: lastTransaction } = await supabase
+          .from("transactions")
+          .select("serial_number")
+          .eq("company_id", data.id)
+          .order("serial_number", { ascending: false })
+          .limit(1)
+          .single()
+
+        const nextSerialNumber = lastTransaction ? lastTransaction.serial_number + 1 : 1
+
+        const transactionData = {
+          company_id: data.id,
+          serial_number: nextSerialNumber,
+          transaction_date: new Date().toISOString().split('T')[0],
+          description: "Opening Balance",
+          receipt_amount: openingBalanceValue > 0 ? openingBalanceValue : 0,
+          payment_amount: openingBalanceValue < 0 ? Math.abs(openingBalanceValue) : 0,
+          balance: openingBalanceValue,
+        }
+
+        const { error: transactionError } = await supabase
+          .from("transactions")
+          .insert([transactionData])
+
+        if (transactionError) {
+          console.error("Error creating opening balance transaction:", transactionError)
+          toast({
+            title: "Warning",
+            description: "Company created but failed to create opening balance transaction.",
+            variant: "destructive",
+          })
+        }
+      }
 
       // Show success state briefly
       setSuccess(true)
@@ -266,6 +306,22 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
                   placeholder="Enter service charges for Lahore"
                   disabled={loading}
                 />
+              </div>
+              
+              <div className="grid gap-2">
+                <Label htmlFor="opening_balance">Opening Balance (PKR)</Label>
+                <Input
+                  id="opening_balance"
+                  type="number"
+                  step="0.01"
+                  value={formData.opening_balance}
+                  onChange={(e) => setFormData({ ...formData, opening_balance: e.target.value })}
+                  placeholder="Enter opening balance (positive for bill amount, negative for payment)"
+                  disabled={loading}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Positive values add to bill amount, negative values add to payments received
+                </p>
               </div>
             </div>
             

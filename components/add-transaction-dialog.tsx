@@ -296,7 +296,7 @@ export function AddTransactionDialog({ company, onSuccess }: AddTransactionDialo
 
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="receipt_amount">Receipt Amount</Label>
+                <Label htmlFor="receipt_amount">Bill Amount</Label>
                 <Input
                   id="receipt_amount"
                   type="number"
@@ -309,7 +309,7 @@ export function AddTransactionDialog({ company, onSuccess }: AddTransactionDialo
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="payment_amount">Payment Amount</Label>
+                <Label htmlFor="payment_amount">Payment Received</Label>
                 <Input
                   id="payment_amount"
                   type="number"

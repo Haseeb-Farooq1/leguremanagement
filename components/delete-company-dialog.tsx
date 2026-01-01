@@ -88,22 +88,21 @@ export function DeleteCompanyDialog({
             <AlertTriangle className="h-5 w-5 text-red-500" />
             Delete Company
           </DialogTitle>
-          <DialogDescription className="text-left">
-            Are you sure you want to delete <strong>"{companyName}"</strong>?
-            <br />
-            <br />
-            This action will permanently delete:
-            <ul className="list-disc list-inside mt-2 space-y-1">
-              <li>The company record</li>
-              <li>All bills associated with this company</li>
-              <li>All advances associated with this company</li>
-              <li>All transactions associated with this company</li>
-              <li>All related expense records</li>
-            </ul>
-            <br />
-            <strong className="text-red-600">This action cannot be undone.</strong>
-          </DialogDescription>
         </DialogHeader>
+        <div className="text-sm text-muted-foreground text-left">
+          <p>Are you sure you want to delete <strong>"{companyName}"</strong>?</p>
+          <p className="mt-4">This action will permanently delete:</p>
+          <ul className="list-disc list-inside mt-2 space-y-1">
+            <li>The company record</li>
+            <li>All bills associated with this company</li>
+            <li>All advances associated with this company</li>
+            <li>All transactions associated with this company</li>
+            <li>All related expense records</li>
+          </ul>
+          <p className="mt-4">
+            <strong className="text-red-600">This action cannot be undone.</strong>
+          </p>
+        </div>
         <DialogFooter className="gap-2">
           <Button
             type="button"

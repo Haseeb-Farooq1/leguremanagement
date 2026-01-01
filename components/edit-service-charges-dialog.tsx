@@ -34,6 +34,7 @@ const serviceChargesSchema = z.object({
   gd_filing_lhr: z.string().min(1, "Lahore GD filing coupon is required"),
   sales_tax_kar: z.string().min(1, "Karachi sales tax rate is required"),
   sales_tax_lhr: z.string().min(1, "Lahore sales tax rate is required"),
+  opening_balance: z.string(),
 })
 
 type ServiceChargesFormValues = z.infer<typeof serviceChargesSchema>
@@ -48,6 +49,7 @@ interface Company {
   gd_filing_lhr: number
   sales_tax_kar: number
   sales_tax_lhr: number
+  opening_balance: number
 }
 
 interface EditServiceChargesDialogProps {
@@ -72,6 +74,7 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
       gd_filing_lhr: company.gd_filing_lhr.toString(),
       sales_tax_kar: company.sales_tax_kar.toString(),
       sales_tax_lhr: company.sales_tax_lhr.toString(),
+      opening_balance: company.opening_balance?.toString() || "0",
     },
   })
 
@@ -86,6 +89,7 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
         gd_filing_lhr: company.gd_filing_lhr.toString(),
         sales_tax_kar: company.sales_tax_kar.toString(),
         sales_tax_lhr: company.sales_tax_lhr.toString(),
+        opening_balance: company.opening_balance?.toString() || "0",
       })
     }
   }, [open, company, form])
@@ -93,6 +97,9 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
   const onSubmit = async (data: ServiceChargesFormValues) => {
     try {
       setLoading(true)
+
+      const newOpeningBalance = parseFloat(data.opening_balance || "0")
+      const oldOpeningBalance = company.opening_balance || 0
 
       const { error } = await supabase
         .from("companies")
@@ -105,10 +112,92 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
           gd_filing_lhr: parseFloat(data.gd_filing_lhr),
           sales_tax_kar: parseFloat(data.sales_tax_kar),
           sales_tax_lhr: parseFloat(data.sales_tax_lhr),
+          opening_balance: newOpeningBalance,
         })
         .eq("id", company.id)
 
       if (error) throw error
+
+      // Update or create the opening balance transaction if changed
+      if (newOpeningBalance !== oldOpeningBalance) {
+        // Check if there's an existing opening balance transaction
+        const { data: existingTransaction } = await supabase
+          .from("transactions")
+          .select("*")
+          .eq("company_id", company.id)
+          .eq("description", "Opening Balance")
+          .order("serial_number", { ascending: true })
+          .limit(1)
+          .single()
+
+        if (existingTransaction) {
+          // Update existing opening balance transaction
+          const { error: updateError } = await supabase
+            .from("transactions")
+            .update({
+              receipt_amount: newOpeningBalance > 0 ? newOpeningBalance : 0,
+              payment_amount: newOpeningBalance < 0 ? Math.abs(newOpeningBalance) : 0,
+              balance: newOpeningBalance,
+            })
+            .eq("id", existingTransaction.id)
+
+          if (updateError) {
+            console.error("Error updating opening balance transaction:", updateError)
+            throw updateError
+          }
+
+          // Recalculate all subsequent balances
+          const { data: allTransactions, error: fetchError } = await supabase
+            .from("transactions")
+            .select("*")
+            .eq("company_id", company.id)
+            .order("serial_number", { ascending: true })
+
+          if (!fetchError && allTransactions) {
+            let runningBalance = 0
+            for (const txn of allTransactions) {
+              const receiptAmount = parseFloat(txn.receipt_amount?.toString() || "0")
+              const paymentAmount = parseFloat(txn.payment_amount?.toString() || "0")
+              runningBalance = runningBalance + receiptAmount - paymentAmount
+
+              await supabase
+                .from("transactions")
+                .update({ balance: runningBalance })
+                .eq("id", txn.id)
+            }
+          }
+        } else if (newOpeningBalance !== 0) {
+          // Create new opening balance transaction
+          const { data: lastTransaction } = await supabase
+            .from("transactions")
+            .select("serial_number")
+            .eq("company_id", company.id)
+            .order("serial_number", { ascending: false })
+            .limit(1)
+            .single()
+
+          const nextSerialNumber = lastTransaction ? lastTransaction.serial_number + 1 : 1
+
+          const transactionData = {
+            company_id: company.id,
+            serial_number: nextSerialNumber,
+            transaction_date: new Date().toISOString().split('T')[0],
+            description: "Opening Balance",
+            receipt_amount: newOpeningBalance > 0 ? newOpeningBalance : 0,
+            payment_amount: newOpeningBalance < 0 ? Math.abs(newOpeningBalance) : 0,
+            balance: newOpeningBalance,
+          }
+
+          const { error: insertError } = await supabase
+            .from("transactions")
+            .insert([transactionData])
+
+          if (insertError) {
+            console.error("Error creating opening balance transaction:", insertError)
+            throw insertError
+          }
+        }
+      }
 
       toast({
         title: "Success",
@@ -196,6 +285,33 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
                     )}
                   />
                 </div>
+              </div>
+
+              <div className="bg-yellow-50 p-4 rounded-lg border border-yellow-200">
+                <h3 className="text-lg font-semibold mb-4 text-yellow-800">Initial Balance</h3>
+                <FormField
+                  control={form.control}
+                  name="opening_balance"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium">Opening Balance (PKR)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="Enter opening balance"
+                          {...field}
+                          disabled={loading}
+                          className="h-11"
+                        />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Positive values add to bill amount, negative values add to payments received. This will update the Opening Balance transaction.
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
 
               <div className="bg-green-50 p-4 rounded-lg border border-green-200">
