@@ -56,11 +56,9 @@ export function PrintableBill({ bill }: PrintableBillProps) {
   }
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "2-digit", 
-      year: "numeric"
-    })
+    // Parse date string directly to avoid timezone issues
+    const [year, month, day] = dateString.split('T')[0].split('-')
+    return `${day}/${month}/${year}`
   }
 
   const totals = useMemo(() => {
@@ -77,6 +75,11 @@ export function PrintableBill({ bill }: PrintableBillProps) {
     <>
       <style jsx global>{`
         @media print {
+          @page {
+            margin: 0;
+            size: auto;
+          }
+          
           .print-bill-content {
             display: block !important;
             position: static !important;
@@ -110,6 +113,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           font-size: 12px;
           line-height: 1.4;
           background: white;
+          padding-top: 50mm;
         }
 
         .bill-table {
@@ -141,11 +145,6 @@ export function PrintableBill({ bill }: PrintableBillProps) {
 
       <div className="print-bill-content">
         <div className="bill-container">
-          {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginBottom: '20px' }}>
-            <h1 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0', textAlign: 'center' }}>BILL</h1>
-          </div>
-
           {/* Company Info */}
           <table className="bill-table" style={{ marginBottom: '15px' }}>
             <tbody>
@@ -166,43 +165,41 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           <table className="bill-table" style={{ marginBottom: '15px' }}>
             <tbody>
               <tr>
-                <td className="font-bold bg-gray" style={{ width: '12%' }}>SRO</td>
-                <td style={{ width: '12%' }}>{bill.in_class || 'HC'}</td>
-                <td className="font-bold bg-gray" style={{ width: '15%' }}>BILL NO:</td>
-                <td style={{ width: '12%' }}>{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
+                <td className="font-bold bg-gray" style={{ width: '8%' }}>SRO</td>
+                <td style={{ width: '10%' }}>EFS</td>
+                <td className="font-bold bg-gray" style={{ width: '13%' }}>BILL NO:</td>
+                <td style={{ width: '15%' }}>{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
                 <td className="font-bold bg-gray" style={{ width: '10%' }}>DATE</td>
                 <td style={{ width: '15%' }}>{formatDate(bill.date)}</td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">IN CLASS</td>
-                <td>{bill.your_ref || '3772.00'}</td>
+                <td>{bill.in_class || ''}</td>
                 <td className="font-bold bg-gray">YOUR REF:</td>
-                <td>IMP-LI</td>
-                <td className="font-bold bg-gray">DATE</td>
-                <td>{formatDate(bill.date)}</td>
+                <td colSpan={3}>{bill.your_ref || ''}</td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">PKGS</td>
-                <td>{bill.pkgs || 1}</td>
+                <td>{bill.pkgs || ''}</td>
                 <td className="font-bold bg-gray">GD NO:</td>
-                <td>{bill.gd_no || 'LPFLHC-5101'}</td>
+                <td>{bill.gd_no || ''}</td>
                 <td className="font-bold bg-gray">DATE</td>
                 <td>{bill.date_gd ? formatDate(bill.date_gd) : formatDate(bill.date)}</td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">G.W</td>
-                <td>{bill.gw ? `${bill.gw} KG` : '1.16 KG'}</td>
+                <td>{bill.gw ? `${bill.gw} KG` : ''}</td>
                 <td className="font-bold bg-gray">L/C NO:</td>
                 <td>{bill.lc_no || ''}</td>
                 <td colSpan={2}></td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">Description</td>
-                <td>{bill.description || 'Protection Window'}</td>
+                <td>{bill.description || ''}</td>
                 <td className="font-bold bg-gray">MAWB NO:</td>
-                <td>{bill.mawb_no || '155-0708-7916'}</td>
+                <td>{bill.mawb_no || ''}</td>
                 <td className="font-bold bg-gray">HAWB NO.</td>
-                <td>{bill.hawb_no || '4604265503'}</td>
+                <td>{bill.hawb_no || ''}</td>
               </tr>
             </tbody>
           </table>

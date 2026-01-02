@@ -127,11 +127,9 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
   }
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "2-digit", 
-      year: "numeric"
-    })
+    // Parse date string directly to avoid timezone issues
+    const [year, month, day] = dateString.split('T')[0].split('-')
+    return `${day}/${month}/${year}`
   }
 
   const handlePrint = () => {
@@ -144,7 +142,11 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
             <head>
               <title>Bill ${bill?.bill_no}</title>
               <style>
-                body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+                @page {
+                  margin: 0;
+                  size: auto;
+                }
+                body { font-family: Arial, sans-serif; margin: 0; padding: 20px; padding-top: 50mm; }
                 table { width: 100%; border-collapse: collapse; margin: 5px 0; }
                 th, td { border: 1px solid #000; padding: 4px 6px; text-align: left; vertical-align: middle; }
                 th { background-color: #f0f0f0; font-weight: bold; text-align: center; font-size: 11px; }
@@ -252,7 +254,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
             <tbody>
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100 w-1/8">SRO</td>
-                <td className="border border-black p-2 w-1/8">{bill.in_class || 'HC'}</td>
+                <td className="border border-black p-2 w-1/8">EFS</td>
                 <td className="border border-black p-2 font-bold bg-gray-100 w-1/8">BILL NO:</td>
                 <td className="border border-black p-2 w-1/8">{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100 w-1/8">DATE</td>
@@ -260,34 +262,32 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
               </tr>
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100">IN CLASS</td>
-                <td className="border border-black p-2">{bill.your_ref || '3772.00'}</td>
+                <td className="border border-black p-2">{bill.in_class || ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">YOUR REF:</td>
-                <td className="border border-black p-2">IMP-LI</td>
-                <td className="border border-black p-2 font-bold bg-gray-100">DATE</td>
-                <td className="border border-black p-2">{formatDate(bill.date)}</td>
+                <td className="border border-black p-2" colSpan={3}>{bill.your_ref || ''}</td>
               </tr>
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100">PKGS</td>
-                <td className="border border-black p-2">{bill.pkgs || 1}</td>
+                <td className="border border-black p-2">{bill.pkgs || ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">GD NO:</td>
-                <td className="border border-black p-2">{bill.gd_no || 'LPFLHC-5101'}</td>
+                <td className="border border-black p-2">{bill.gd_no || ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">DATE</td>
                 <td className="border border-black p-2">{bill.date_gd ? formatDate(bill.date_gd) : formatDate(bill.date)}</td>
               </tr>
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100">G.W</td>
-                <td className="border border-black p-2">{bill.gw ? `${bill.gw} KG` : '1.16 KG'}</td>
+                <td className="border border-black p-2">{bill.gw ? `${bill.gw} KG` : ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">L/C NO:</td>
                 <td className="border border-black p-2">{bill.lc_no || ''}</td>
                 <td className="border border-black p-2" colSpan={2}></td>
               </tr>
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100">Description</td>
-                <td className="border border-black p-2">{bill.description || 'Protection Window'}</td>
+                <td className="border border-black p-2">{bill.description || ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">MAWB NO:</td>
-                <td className="border border-black p-2">{bill.mawb_no || '155-0708-7916'}</td>
+                <td className="border border-black p-2">{bill.mawb_no || ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">HAWB NO.</td>
-                <td className="border border-black p-2">{bill.hawb_no || '4604265503'}</td>
+                <td className="border border-black p-2">{bill.hawb_no || ''}</td>
               </tr>
             </tbody>
           </table>
