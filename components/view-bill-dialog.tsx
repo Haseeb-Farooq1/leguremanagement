@@ -146,18 +146,18 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
                   margin: 0;
                   size: auto;
                 }
-                body { font-family: Arial, sans-serif; margin: 0; padding: 20px; padding-top: 50mm; }
+                body { font-family: Arial, sans-serif; margin: 0; padding: 20px; padding-top: 50mm; padding-left: 25mm; padding-right: 25mm; font-size: 10px; line-height: 1.3; }
                 table { width: 100%; border-collapse: collapse; margin: 5px 0; }
-                th, td { border: 1px solid #000; padding: 4px 6px; text-align: left; vertical-align: middle; }
-                th { background-color: #f0f0f0; font-weight: bold; text-align: center; font-size: 11px; }
+                th, td { border: 1px solid #000; padding: 3px 5px; text-align: left; vertical-align: middle; }
+                th { background-color: #f0f0f0; font-weight: bold; text-align: center; font-size: 9px; }
                 .text-center { text-align: center; }
                 .text-right { text-align: right; }
                 .font-bold { font-weight: bold; }
                 .bg-gray { background-color: #f5f5f5; }
                 .bill-header { text-align: center; margin-bottom: 20px; }
-                .bill-header h1 { font-size: 18px; font-weight: bold; margin: 0; }
-                .footer { margin-top: 40px; text-align: right; }
-                .footer .signature { margin-bottom: 60px; }
+                .bill-header h1 { font-size: 16px; font-weight: bold; margin: 0; }
+                .footer { margin-top: 80px; text-align: right; }
+                .footer .signature { margin-bottom: 80px; }
               </style>
             </head>
             <body>
@@ -349,10 +349,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
           {/* Footer */}
           <div className="footer">
             <div className="signature">
-              <p className="font-bold">White Way (Pvt) Ltd</p>
-            </div>
-            <div>
-              <p className="font-bold">Manager</p>
+              <p className="font-bold">FOR: White Way (Pvt) Ltd</p>
             </div>
           </div>
         </div>

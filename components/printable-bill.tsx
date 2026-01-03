@@ -110,10 +110,12 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           max-width: 210mm;
           margin: 0 auto;
           font-family: Arial, sans-serif;
-          font-size: 12px;
-          line-height: 1.4;
+          font-size: 10px;
+          line-height: 1.3;
           background: white;
           padding-top: 50mm;
+          padding-left: 25mm;
+          padding-right: 25mm;
         }
 
         .bill-table {
@@ -125,7 +127,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
         .bill-table th,
         .bill-table td {
           border: 1px solid #000;
-          padding: 4px 6px;
+          padding: 3px 5px;
           text-align: left;
           vertical-align: middle;
         }
@@ -134,7 +136,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           background-color: #f0f0f0;
           font-weight: bold;
           text-align: center;
-          font-size: 11px;
+          font-size: 9px;
         }
 
         .text-center { text-align: center; }
@@ -206,7 +208,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
 
           {/* Expenses Header */}
           <div style={{ textAlign: 'center', margin: '15px 0 10px 0' }}>
-            <h3 style={{ fontSize: '14px', fontWeight: 'bold', margin: '0' }}>DETAILS OF EXPENSES:</h3>
+            <h3 style={{ fontSize: '12px', fontWeight: 'bold', margin: '0' }}>DETAILS OF EXPENSES:</h3>
           </div>
 
           {/* Expenses Table */}
@@ -259,12 +261,9 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           </table>
 
           {/* Footer */}
-          <div style={{ marginTop: '40px', textAlign: 'right' }}>
-            <div style={{ marginBottom: '60px' }}>
-              <p style={{ margin: '0', fontWeight: 'bold' }}>White Way (Pvt) Ltd</p>
-            </div>
-            <div>
-              <p style={{ margin: '0', fontWeight: 'bold' }}>Manager</p>
+          <div style={{ marginTop: '80px', textAlign: 'right' }}>
+            <div style={{ marginBottom: '80px' }}>
+              <p style={{ margin: '0', fontWeight: 'bold' }}>FOR: White Way (Pvt) Ltd</p>
             </div>
           </div>
         </div>
