@@ -780,7 +780,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                   name="in_class"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>In Class</FormLabel>
+                      <FormLabel>inv.US$</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>

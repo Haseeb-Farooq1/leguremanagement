@@ -261,7 +261,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
                 <td className="border border-black p-2 w-1/8">{formatDate(bill.date)}</td>
               </tr>
               <tr>
-                <td className="border border-black p-2 font-bold bg-gray-100">IN CLASS</td>
+                <td className="border border-black p-2 font-bold bg-gray-100">inv.US$</td>
                 <td className="border border-black p-2">{bill.in_class || ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">YOUR REF:</td>
                 <td className="border border-black p-2" colSpan={3}>{bill.your_ref || ''}</td>

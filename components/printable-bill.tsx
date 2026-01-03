@@ -173,7 +173,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
                 <td style={{ width: '15%' }}>{formatDate(bill.date)}</td>
               </tr>
               <tr>
-                <td className="font-bold bg-gray">IN CLASS</td>
+                <td className="font-bold bg-gray">inv.US$</td>
                 <td>{bill.in_class || ''}</td>
                 <td className="font-bold bg-gray">YOUR REF:</td>
                 <td colSpan={3}>{bill.your_ref || ''}</td>

@@ -78,6 +78,8 @@ interface ExpenseItem {
   expense_type: string
   paid_by_party: string
   paid_by_us: string
+  is_manual?: boolean
+  manual_type?: string
 }
 
 interface BillExpense {
@@ -443,7 +445,11 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
   }
 
   const handleExpenseTypeChange = (id: string, value: string) => {
-    if (value === "Sales Tax (Auto-configured based on city)") {
+    if (value === "MANUAL_INPUT") {
+      setExpenses(expenses.map(item => 
+        item.id === id ? { ...item, is_manual: true, expense_type: "", manual_type: "" } : item
+      ))
+    } else if (value === "Sales Tax (Auto-configured based on city)") {
       // Auto-configure sales tax based on current city and company
       const companyId = form.getValues("company_id")
       const city = form.getValues("city")
@@ -505,7 +511,9 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
         ))
       }
     } else {
-      updateExpenseItem(id, "expense_type", value)
+      setExpenses(expenses.map(item => 
+        item.id === id ? { ...item, is_manual: false, manual_type: "", expense_type: value } : item
+      ))
     }
   }
 
@@ -572,10 +580,14 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
 
       // Create new expense items
       const expenseItems = expenses
-        .filter(item => item.expense_type.trim() !== "")
+        .filter(item => {
+          const expenseType = item.is_manual ? item.manual_type : item.expense_type
+          return expenseType && expenseType.trim() !== ""
+        })
         .map((item, index) => {
+          const expenseType = item.is_manual ? item.manual_type : item.expense_type
           // GD filing first, service charges second to last, sales tax last
-          const normalized = item.expense_type.toLowerCase()
+          const normalized = (expenseType || "").toLowerCase()
           const isGdFiling = normalized === GD_FILING_LABEL.toLowerCase() ||
                             normalized.includes('gd filing') ||
                             normalized.includes('gd filling')
@@ -594,7 +606,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
           
           return {
             bill_id: billId,
-            expense_type: item.expense_type,
+            expense_type: expenseType,
             paid_by_party: parseFloat(item.paid_by_party) || 0,
             paid_by_us: parseFloat(item.paid_by_us) || 0,
             sort_order: sortOrder
@@ -812,7 +824,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                   name="in_class"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>In Class</FormLabel>
+                      <FormLabel>inv.US$</FormLabel>
                       <FormControl>
                         <Input placeholder="HC" {...field} />
                       </FormControl>
@@ -1003,16 +1015,21 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
               <CardContent className="space-y-4">
                 {expenses.map((expense) => (
                   <div key={expense.id} className="grid grid-cols-1 md:grid-cols-5 gap-4 p-4 border rounded-lg">
-                    <div className="md:col-span-2">
+                    <div className="md:col-span-2 space-y-2">
                       <label className="text-sm font-medium">Expense Type</label>
                       <Select
-                        value={expense.expense_type}
+                        value={expense.is_manual ? "MANUAL_INPUT" : expense.expense_type}
                         onValueChange={(value) => handleExpenseTypeChange(expense.id, value)}
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Select expense type" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="bg-red-100 border-4 border-red-500">
+                          <SelectItem value="MANUAL_INPUT" className="bg-yellow-200 border-2 border-yellow-500 font-bold text-red-700">
+                            <div className="flex items-center gap-2 py-2">
+                              <span className="font-bold text-red-400 text-lg">MANUAL INPUT OPTION</span>
+                            </div>
+                          </SelectItem>
                           {defaultExpenseTypes.map((type) => (
                             <SelectItem key={type} value={type}>
                               {type}
@@ -1020,6 +1037,14 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                           ))}
                         </SelectContent>
                       </Select>
+                      {expense.is_manual && (
+                        <Input
+                          placeholder="Enter custom expense type"
+                          value={expense.manual_type}
+                          onChange={(e) => updateExpenseItem(expense.id, "manual_type", e.target.value)}
+                          className="mt-2"
+                        />
+                      )}
                     </div>
                     <div>
                       <label className="text-sm font-medium">Paid By Party</label>
