@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
+import { formatDateForDB } from "@/lib/utils"
 
 interface Company {
   id: string
@@ -41,7 +42,7 @@ export function CreateAdvanceDialog({ open, onOpenChange, onSuccess }: CreateAdv
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
     company_id: "",
-    date: new Date().toISOString().split('T')[0],
+    date: formatDateForDB(new Date()),
     amount: "",
     description: "",
   })
@@ -146,7 +147,7 @@ export function CreateAdvanceDialog({ open, onOpenChange, onSuccess }: CreateAdv
       // Reset form
       setFormData({
         company_id: "",
-        date: new Date().toISOString().split('T')[0],
+        date: formatDateForDB(new Date()),
         amount: "",
         description: "",
       })

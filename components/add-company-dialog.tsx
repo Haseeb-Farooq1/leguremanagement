@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Plus, Building2, CheckCircle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { formatDateForDB } from "@/lib/utils"
 
 interface AddCompanyDialogProps {
   onSuccess?: (newCompany?: any) => void
@@ -135,7 +136,7 @@ export function AddCompanyDialog({ onSuccess }: AddCompanyDialogProps) {
         const transactionData = {
           company_id: data.id,
           serial_number: nextSerialNumber,
-          transaction_date: new Date().toISOString().split('T')[0],
+          transaction_date: formatDateForDB(new Date()),
           description: "Opening Balance",
           receipt_amount: openingBalanceValue > 0 ? openingBalanceValue : 0,
           payment_amount: openingBalanceValue < 0 ? Math.abs(openingBalanceValue) : 0,

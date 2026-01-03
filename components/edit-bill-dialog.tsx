@@ -36,7 +36,7 @@ import { useToast } from "@/hooks/use-toast"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { format } from "date-fns"
-import { cn } from "@/lib/utils"
+import { cn, formatDateForDB } from "@/lib/utils"
 
 const billSchema = z.object({
   company_id: z.string().min(1, "Please select a company"),
@@ -550,12 +550,12 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
           company_id: data.company_id,
           city: data.city,
           bill_no: data.bill_no,
-          date: data.date.toISOString().split('T')[0],
+          date: formatDateForDB(data.date),
           in_class: data.in_class || null,
           your_ref: data.your_ref || null,
           pkgs: data.pkgs ? parseInt(data.pkgs) : null,
           gd_no: data.gd_no || null,
-          date_gd: data.date_gd ? data.date_gd.toISOString().split('T')[0] : null,
+          date_gd: data.date_gd ? formatDateForDB(data.date_gd) : null,
           gw: data.gw ? parseFloat(data.gw) : null,
           lc_no: data.lc_no || null,
           description: data.description || null,

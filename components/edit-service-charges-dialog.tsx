@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Settings, Pencil, Building2, MapPin } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { formatDateForDB } from "@/lib/utils"
 
 const serviceChargesSchema = z.object({
   name: z.string().min(1, "Company name is required"),
@@ -181,7 +182,7 @@ export function EditServiceChargesDialog({ company, onSuccess }: EditServiceChar
           const transactionData = {
             company_id: company.id,
             serial_number: nextSerialNumber,
-            transaction_date: new Date().toISOString().split('T')[0],
+            transaction_date: formatDateForDB(new Date()),
             description: "Opening Balance",
             receipt_amount: newOpeningBalance > 0 ? newOpeningBalance : 0,
             payment_amount: newOpeningBalance < 0 ? Math.abs(newOpeningBalance) : 0,
