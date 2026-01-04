@@ -40,6 +40,7 @@ interface Bill {
   date_gd: string | null
   gw: number | null
   lc_no: string | null
+  date_lc: string | null
   description: string | null
   mawb_no: string | null
   hawb_no: string | null

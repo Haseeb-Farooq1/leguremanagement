@@ -30,6 +30,7 @@ interface Bill {
   date_gd: string | null
   gw: number | null
   lc_no: string | null
+  date_lc: string | null
   description: string | null
   mawb_no: string | null
   hawb_no: string | null
@@ -209,7 +210,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
                 <td>{bill.pkgs || ''}</td>
                 <td className="font-bold bg-gray">GD NO:</td>
                 <td>{bill.gd_no || ''}</td>
-                <td className="font-bold bg-gray">DATE</td>
+                <td className="font-bold bg-gray">GD DATE</td>
                 <td>{bill.date_gd ? formatDate(bill.date_gd) : formatDate(bill.date)}</td>
               </tr>
               <tr>
@@ -218,7 +219,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
                 <td className="font-bold bg-gray">L/C NO:</td>
                 <td>{bill.lc_no || ''}</td>
                 <td className="font-bold bg-gray">DATE</td>
-                <td></td>
+                <td>{bill.date_lc ? formatDate(bill.date_lc) : ''}</td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">Description</td>
@@ -272,14 +273,18 @@ export function PrintableBill({ bill }: PrintableBillProps) {
               </tr>
               <tr>
                 <td className="font-bold text-center bg-gray">ADV:</td>
-                <td className="text-right font-bold bg-gray" colSpan={2}>
+                <td className="text-right font-bold bg-gray"></td>
+                <td className="text-right font-bold bg-gray">
                   {formatCurrency(bill.advance_amount).replace('PKR', '').trim()}
                 </td>
               </tr>
               <tr>
                 <td className="font-bold text-center bg-gray">BALANCE</td>
-                <td className="text-right font-bold bg-gray" colSpan={2}>
-                  {formatCurrency(bill.balance_amount).replace('PKR', '').trim()}
+                <td className="text-right font-bold bg-gray">
+                  {formatCurrency(0).replace('PKR', '').trim()}
+                </td>
+                <td className="text-right font-bold bg-gray">
+                  {formatCurrency(totals.totalPaidByUs - bill.advance_amount).replace('PKR', '').trim()}
                 </td>
               </tr>
             </tbody>

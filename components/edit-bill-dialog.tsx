@@ -52,6 +52,7 @@ const billSchema = z.object({
   date_gd: z.date().optional(),
   gw: z.string().optional(),
   lc_no: z.string().optional(),
+  date_lc: z.date().optional(),
   description: z.string().optional(),
   mawb_no: z.string().optional(),
   hawb_no: z.string().optional(),
@@ -106,6 +107,7 @@ interface Bill {
   date_gd: string | null
   gw: number | null
   lc_no: string | null
+  date_lc: string | null
   description: string | null
   mawb_no: string | null
   hawb_no: string | null
@@ -261,10 +263,11 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
         date_gd: billData.date_gd ? new Date(billData.date_gd + 'T00:00:00') : undefined,
         gw: billData.gw?.toString() || "",
         lc_no: billData.lc_no || "",
+        date_lc: billData.date_lc ? new Date(billData.date_lc + 'T00:00:00') : undefined,
         description: billData.description || "",
         mawb_no: billData.mawb_no || "",
         hawb_no: billData.hawb_no || "",
-        advance_amount: billData.advance_amount?.toString() || "0",
+        advance_amount: billData.advance_amount?.toString() || "",
         status: billData.status || "draft",
       })
 
@@ -558,6 +561,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
           date_gd: data.date_gd ? formatDateForDB(data.date_gd) : null,
           gw: data.gw ? parseFloat(data.gw) : null,
           lc_no: data.lc_no || null,
+          date_lc: data.date_lc ? formatDateForDB(data.date_lc) : null,
           description: data.description || null,
           mawb_no: data.mawb_no || null,
           hawb_no: data.hawb_no || null,
@@ -748,7 +752,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                     <FormItem>
                       <FormLabel>Bill No. *</FormLabel>
                       <FormControl>
-                        <Input placeholder="515/25" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -826,7 +830,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                     <FormItem>
                       <FormLabel>inv.US$</FormLabel>
                       <FormControl>
-                        <Input placeholder="HC" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -840,7 +844,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                     <FormItem>
                       <FormLabel>Your Ref</FormLabel>
                       <FormControl>
-                        <Input placeholder="3772.00" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -854,7 +858,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                     <FormItem>
                       <FormLabel>PKGS</FormLabel>
                       <FormControl>
-                        <Input placeholder="1" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -868,7 +872,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                     <FormItem>
                       <FormLabel>GD No.</FormLabel>
                       <FormControl>
-                        <Input placeholder="LPFLHC-5101" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -924,7 +928,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                     <FormItem>
                       <FormLabel>G.W</FormLabel>
                       <FormControl>
-                        <Input placeholder="1.16 KG" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -947,12 +951,54 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
 
                 <FormField
                   control={form.control}
+                  name="date_lc"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant="outline"
+                              className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, "dd/MM/yyyy")
+                              ) : (
+                                <span>Pick a date</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            disabled={(date) =>
+                              date > new Date() || date < new Date("1900-01-01")
+                            }
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
                   name="mawb_no"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>MAWB No.</FormLabel>
                       <FormControl>
-                        <Input placeholder="155-0708-7916" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -966,7 +1012,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                     <FormItem>
                       <FormLabel>HAWB No.</FormLabel>
                       <FormControl>
-                        <Input placeholder="4604265503" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1051,7 +1097,6 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                       <Input
                         type="number"
                         step="0.01"
-                        placeholder="0.00"
                         value={expense.paid_by_party}
                         onChange={(e) => updateExpenseItem(expense.id, "paid_by_party", e.target.value)}
                       />
@@ -1061,7 +1106,6 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                       <Input
                         type="number"
                         step="0.01"
-                        placeholder="0.00"
                         value={expense.paid_by_us}
                         onChange={(e) => updateExpenseItem(expense.id, "paid_by_us", e.target.value)}
                       />
@@ -1113,11 +1157,10 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                       <FormItem>
                         <FormLabel>Advance Amount</FormLabel>
                         <FormControl>
-                          <Input 
-                            type="number" 
-                            step="0.01" 
-                            placeholder="0.00" 
-                            {...field} 
+                          <Input
+                            type="number"
+                            step="0.01"
+                            {...field}
                           />
                         </FormControl>
                         <FormMessage />

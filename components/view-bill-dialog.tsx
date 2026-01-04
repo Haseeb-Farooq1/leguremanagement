@@ -40,6 +40,7 @@ interface Bill {
   date_gd: string | null
   gw: number | null
   lc_no: string | null
+  date_lc: string | null
   description: string | null
   mawb_no: string | null
   hawb_no: string | null
@@ -277,7 +278,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
                 <td className="border border-black p-2">{bill.pkgs || ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">GD NO:</td>
                 <td className="border border-black p-2">{bill.gd_no || ''}</td>
-                <td className="border border-black p-2 font-bold bg-gray-100">DATE</td>
+                <td className="border border-black p-2 font-bold bg-gray-100">GD DATE</td>
                 <td className="border border-black p-2">{bill.date_gd ? formatDate(bill.date_gd) : formatDate(bill.date)}</td>
               </tr>
               <tr>
@@ -286,7 +287,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
                 <td className="border border-black p-2 font-bold bg-gray-100">L/C NO:</td>
                 <td className="border border-black p-2">{bill.lc_no || ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">DATE</td>
-                <td className="border border-black p-2"></td>
+                <td className="border border-black p-2">{bill.date_lc ? formatDate(bill.date_lc) : ''}</td>
               </tr>
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100">Description</td>
@@ -340,14 +341,18 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
               </tr>
               <tr>
                 <td className="border border-black p-2 font-bold text-center bg-gray-100">ADV:</td>
-                <td className="border border-black p-2 text-right font-bold bg-gray-100" colSpan={2}>
+                <td className="border border-black p-2 text-right font-bold bg-gray-100"></td>
+                <td className="border border-black p-2 text-right font-bold bg-gray-100">
                   {formatCurrency(bill.advance_amount).replace('PKR', '').trim()}
                 </td>
               </tr>
               <tr>
                 <td className="border border-black p-2 font-bold text-center bg-gray-100">BALANCE</td>
-                <td className="border border-black p-2 text-right font-bold bg-gray-100" colSpan={2}>
-                  {formatCurrency(bill.balance_amount).replace('PKR', '').trim()}
+                <td className="border border-black p-2 text-right font-bold bg-gray-100">
+                  {formatCurrency(0).replace('PKR', '').trim()}
+                </td>
+                <td className="border border-black p-2 text-right font-bold bg-gray-100">
+                  {formatCurrency(totals.totalPaidByUs - bill.advance_amount).replace('PKR', '').trim()}
                 </td>
               </tr>
             </tbody>

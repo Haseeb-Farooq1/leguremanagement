@@ -53,6 +53,7 @@ const billSchema = z.object({
   date_gd: z.date().optional(),
   gw: z.string().optional(),
   lc_no: z.string().optional(),
+  date_lc: z.date().optional(),
   description: z.string().optional(),
   mawb_no: z.string().optional(),
   hawb_no: z.string().optional(),
@@ -139,7 +140,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       description: "",
       mawb_no: "",
       hawb_no: "",
-      advance_amount: "0",
+      advance_amount: "",
     },
   })
 
@@ -161,7 +162,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         description: "",
         mawb_no: "",
         hawb_no: "",
-        advance_amount: "0",
+        advance_amount: "",
       })
       setExpenses([{ id: "1", expense_type: "", paid_by_party: "", paid_by_us: "", is_manual: false, manual_type: "" }])
     }
@@ -553,6 +554,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
           date_gd: data.date_gd ? formatDateForDB(data.date_gd) : null,
           gw: data.gw ? parseFloat(data.gw) : null,
           lc_no: data.lc_no || null,
+          date_lc: data.date_lc ? formatDateForDB(data.date_lc) : null,
           description: data.description || null,
           mawb_no: data.mawb_no || null,
           hawb_no: data.hawb_no || null,
@@ -896,6 +898,48 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="date_lc"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant="outline"
+                              className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, "dd/MM/yyyy")
+                              ) : (
+                                <span>Pick a date</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            disabled={(date) =>
+                              date > new Date() || date < new Date("1900-01-01")
+                            }
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
                       <FormMessage />
                     </FormItem>
                   )}
