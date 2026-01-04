@@ -235,7 +235,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
             border: none !important;
             box-shadow: none !important;
             margin: 0 !important;
-            padding: 20px !important;
+            padding: 10mm 15mm !important;
           }
           
           /* Hide no-print elements even within print area */
@@ -250,6 +250,11 @@ export function TransactionTable({ company }: TransactionTableProps) {
             margin: 0;
             padding: 0;
           }
+
+          /* Compact spacing for print */
+          .space-y-3 > * + * {
+            margin-top: 0.5rem !important;
+          }
         }
         @media screen {
           .print-only {
@@ -257,7 +262,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
           }
         }
       `}</style>
-      <div className="space-y-4">
+      <div className="space-y-3 min-h-screen max-w-7xl mx-auto px-6">
 
       <div className="print-area">
         <Card className="border-primary/20 bg-primary/5">
@@ -291,22 +296,22 @@ export function TransactionTable({ company }: TransactionTableProps) {
       {/* Summary Card */}
       {transactions.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle>Summary</CardTitle>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Summary</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="text-center p-4 bg-green-50 rounded-lg border border-green-200">
-                <div className="text-sm text-green-600 font-medium">Total Bill Amount</div>
-                <div className="text-2xl font-bold text-green-700">{formatCurrency(summary.totalReceipts)}</div>
+          <CardContent className="pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="text-center p-2 bg-green-50 rounded border border-green-200">
+                <div className="text-xs text-green-600 font-medium mb-1">Total Bill Amount</div>
+                <div className="text-lg font-bold text-green-700">{formatCurrency(summary.totalReceipts)}</div>
               </div>
-              <div className="text-center p-4 bg-red-50 rounded-lg border border-red-200">
-                <div className="text-sm text-red-600 font-medium">Total Payments Received</div>
-                <div className="text-2xl font-bold text-red-700">{formatCurrency(summary.totalPayments)}</div>
+              <div className="text-center p-2 bg-red-50 rounded border border-red-200">
+                <div className="text-xs text-red-600 font-medium mb-1">Total Payments Received</div>
+                <div className="text-lg font-bold text-red-700">{formatCurrency(summary.totalPayments)}</div>
               </div>
-              <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
-                <div className="text-sm text-blue-600 font-medium">Final Balance</div>
-                <div className={`text-2xl font-bold ${summary.finalBalance >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+              <div className="text-center p-2 bg-blue-50 rounded border border-blue-200">
+                <div className="text-xs text-blue-600 font-medium mb-1">Final Balance</div>
+                <div className={`text-lg font-bold ${summary.finalBalance >= 0 ? 'text-green-700' : 'text-red-700'}`}>
                   {formatCurrency(summary.finalBalance)}
                 </div>
               </div>

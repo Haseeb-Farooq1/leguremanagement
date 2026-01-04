@@ -87,6 +87,7 @@ export function PrintableReport({ company, transactions }: PrintableReportProps)
             padding: 0 !important;
             background: white !important;
             width: 100% !important;
+            min-height: 100vh !important;
           }
           .no-print {
             display: none !important;
@@ -103,7 +104,10 @@ export function PrintableReport({ company, transactions }: PrintableReportProps)
         }
         @media screen {
           .print-report-content {
-            display: none !important;
+            display: block !important;
+            min-height: 100vh !important;
+            padding: 20px !important;
+            background: white !important;
           }
         }
         .print-container {
@@ -141,24 +145,24 @@ export function PrintableReport({ company, transactions }: PrintableReportProps)
         }
         .summary-table {
           width: 100%;
-          max-width: 400px;
+          max-width: 350px;
           border-collapse: collapse;
           margin: 10px 0 20px 0;
         }
         .summary-table td {
           border: 1px solid #333;
-          padding: 10px 12px;
+          padding: 8px 10px;
         }
         .summary-table td:first-child {
-          width: 60%;
+          width: 65%;
           font-weight: bold;
-          font-size: 12px;
+          font-size: 11px;
         }
         .summary-table td:last-child {
-          width: 40%;
+          width: 35%;
           text-align: right;
           font-weight: bold;
-          font-size: 13px;
+          font-size: 12px;
         }
         .text-right {
           text-align: right;
