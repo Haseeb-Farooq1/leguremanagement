@@ -146,18 +146,24 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
                   margin: 0;
                   size: auto;
                 }
-                body { font-family: Arial, sans-serif; margin: 0; padding: 20px; padding-top: 50mm; padding-left: 25mm; padding-right: 25mm; font-size: 10px; line-height: 1.3; }
+                body { font-family: Arial, sans-serif; margin: 0; padding: 20px; padding-top: 50mm; padding-left: 25mm; padding-right: 25mm; font-size: 12px; line-height: 1.4; }
                 table { width: 100%; border-collapse: collapse; margin: 5px 0; }
                 th, td { border: 1px solid #000; padding: 3px 5px; text-align: left; vertical-align: middle; }
-                th { background-color: #f0f0f0; font-weight: bold; text-align: center; font-size: 9px; }
+                th { background-color: #f0f0f0; font-weight: bold; text-align: center; font-size: 11px; }
                 .text-center { text-align: center; }
                 .text-right { text-align: right; }
                 .font-bold { font-weight: bold; }
                 .bg-gray { background-color: #f5f5f5; }
-                .bill-header { text-align: center; margin-bottom: 20px; }
-                .bill-header h1 { font-size: 16px; font-weight: bold; margin: 0; }
+                .bill-header { text-align: center; margin-bottom: 10px; }
+                .bill-header h1 { font-size: 12px; font-weight: bold; margin: 0; }
                 .footer { margin-top: 80px; text-align: right; }
                 .footer .signature { margin-bottom: 80px; }
+                .footer .signature p { font-size: 14px; font-weight: bold; }
+                .bill-details-compact td { font-size: 11px; padding: 3px 5px !important; line-height: 1.4; }
+                .company-info-table td { font-size: 13px !important; padding: 4px 6px !important; }
+                .expenses-header { text-align: center; margin: 5px 0; font-size: 11px; font-weight: bold; }
+                .expenses-section { font-size: 11px; }
+                .expenses-section td, .expenses-section th { font-size: 11px; padding: 3px 5px; }
               </style>
             </head>
             <body>
@@ -234,7 +240,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
           </div>
 
           {/* Company Info */}
-          <table className="w-full border-collapse border border-black">
+          <table className="w-full border-collapse border border-black bill-details-compact company-info-table">
             <tbody>
               <tr>
                 <td className="border border-black p-2 font-bold w-1/5">Messrs</td>
@@ -250,15 +256,15 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
           </table>
 
           {/* Bill Details */}
-          <table className="w-full border-collapse border border-black">
+          <table className="w-full border-collapse border border-black bill-details-compact">
             <tbody>
               <tr>
-                <td className="border border-black p-2 font-bold bg-gray-100 w-1/8">SRO</td>
-                <td className="border border-black p-2 w-1/8">EFS</td>
-                <td className="border border-black p-2 font-bold bg-gray-100 w-1/8">BILL NO:</td>
-                <td className="border border-black p-2 w-1/8">{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
-                <td className="border border-black p-2 font-bold bg-gray-100 w-1/8">DATE</td>
-                <td className="border border-black p-2 w-1/8">{formatDate(bill.date)}</td>
+                <td className="border border-black p-2 font-bold bg-gray-100 w-1/6">SRO</td>
+                <td className="border border-black p-2 w-1/6">EFS</td>
+                <td className="border border-black p-2 font-bold bg-gray-100 w-1/6">BILL NO:</td>
+                <td className="border border-black p-2 w-1/6">{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
+                <td className="border border-black p-2 font-bold bg-gray-100 w-1/6">DATE</td>
+                <td className="border border-black p-2 w-1/6">{formatDate(bill.date)}</td>
               </tr>
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100">inv.US$</td>
@@ -279,7 +285,8 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
                 <td className="border border-black p-2">{bill.gw ? `${bill.gw} KG` : ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">L/C NO:</td>
                 <td className="border border-black p-2">{bill.lc_no || ''}</td>
-                <td className="border border-black p-2" colSpan={2}></td>
+                <td className="border border-black p-2 font-bold bg-gray-100">DATE</td>
+                <td className="border border-black p-2"></td>
               </tr>
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100">Description</td>
@@ -293,12 +300,12 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
           </table>
 
           {/* Expenses Header */}
-          <div className="text-center my-4">
-            <h3 className="text-lg font-bold">DETAILS OF EXPENSES:</h3>
+          <div className="text-center my-2">
+            <h3 className="text-sm font-bold">DETAILS OF EXPENSES:</h3>
           </div>
 
           {/* Expenses Table */}
-          <table className="w-full border-collapse border border-black">
+          <table className="w-full border-collapse border border-black expenses-section">
             <thead>
               <tr>
                 <th className="border border-black p-2 bg-gray-100 w-2/5"></th>
@@ -349,7 +356,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
           {/* Footer */}
           <div className="footer">
             <div className="signature">
-              <p className="font-bold">FOR: White Way (Pvt) Ltd</p>
+              <p className="font-bold text-lg">FOR: White Way (Pvt) Ltd</p>
             </div>
           </div>
         </div>

@@ -553,7 +553,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
           date: formatDateForDB(data.date),
           in_class: data.in_class || null,
           your_ref: data.your_ref || null,
-          pkgs: data.pkgs ? parseInt(data.pkgs) : null,
+          pkgs: data.pkgs || null,
           gd_no: data.gd_no || null,
           date_gd: data.date_gd ? formatDateForDB(data.date_gd) : null,
           gw: data.gw ? parseFloat(data.gw) : null,
@@ -854,7 +854,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                     <FormItem>
                       <FormLabel>PKGS</FormLabel>
                       <FormControl>
-                        <Input placeholder="1" type="number" {...field} />
+                        <Input placeholder="1" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

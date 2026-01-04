@@ -110,8 +110,8 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           max-width: 210mm;
           margin: 0 auto;
           font-family: Arial, sans-serif;
-          font-size: 10px;
-          line-height: 1.3;
+          font-size: 12px;
+          line-height: 1.4;
           background: white;
           padding-top: 50mm;
           padding-left: 25mm;
@@ -136,19 +136,43 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           background-color: #f0f0f0;
           font-weight: bold;
           text-align: center;
-          font-size: 9px;
+          font-size: 11px;
         }
 
         .text-center { text-align: center; }
         .text-right { text-align: right; }
         .font-bold { font-weight: bold; }
         .bg-gray { background-color: #f5f5f5; }
-      `}</style>
+        
+        .bill-details-compact td {
+          font-size: 11px;
+          padding: 3px 5px !important;
+          line-height: 1.4;
+        }
+        
+        .bill-details-compact .font-bold {
+          font-size: 11px;
+        }
+        
+        .company-info-table td {
+          font-size: 13px !important;
+          padding: 4px 6px !important;
+        }
+        
+        .expenses-section {
+          font-size: 11px;
+        }
+        
+        .expenses-section td,
+        .expenses-section th {
+          font-size: 11px;
+          padding: 3px 5px;
+        }      `}</style>
 
       <div className="print-bill-content">
         <div className="bill-container">
           {/* Company Info */}
-          <table className="bill-table" style={{ marginBottom: '15px' }}>
+          <table className="bill-table bill-details-compact company-info-table" style={{ marginBottom: '5px' }}>
             <tbody>
               <tr>
                 <td className="font-bold" style={{ width: '20%' }}>Messrs</td>
@@ -164,15 +188,15 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           </table>
 
           {/* Bill Details */}
-          <table className="bill-table" style={{ marginBottom: '15px' }}>
+          <table className="bill-table bill-details-compact" style={{ marginBottom: '5px' }}>
             <tbody>
               <tr>
-                <td className="font-bold bg-gray" style={{ width: '8%' }}>SRO</td>
-                <td style={{ width: '10%' }}>EFS</td>
-                <td className="font-bold bg-gray" style={{ width: '13%' }}>BILL NO:</td>
-                <td style={{ width: '15%' }}>{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
-                <td className="font-bold bg-gray" style={{ width: '10%' }}>DATE</td>
-                <td style={{ width: '15%' }}>{formatDate(bill.date)}</td>
+                <td className="font-bold bg-gray" style={{ width: '15%' }}>SRO</td>
+                <td style={{ width: '15%' }}>EFS</td>
+                <td className="font-bold bg-gray" style={{ width: '15%' }}>BILL NO:</td>
+                <td style={{ width: '20%' }}>{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
+                <td className="font-bold bg-gray" style={{ width: '15%' }}>DATE</td>
+                <td style={{ width: '20%' }}>{formatDate(bill.date)}</td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">inv.US$</td>
@@ -193,7 +217,8 @@ export function PrintableBill({ bill }: PrintableBillProps) {
                 <td>{bill.gw ? `${bill.gw} KG` : ''}</td>
                 <td className="font-bold bg-gray">L/C NO:</td>
                 <td>{bill.lc_no || ''}</td>
-                <td colSpan={2}></td>
+                <td className="font-bold bg-gray">DATE</td>
+                <td></td>
               </tr>
               <tr>
                 <td className="font-bold bg-gray">Description</td>
@@ -207,12 +232,12 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           </table>
 
           {/* Expenses Header */}
-          <div style={{ textAlign: 'center', margin: '15px 0 10px 0' }}>
-            <h3 style={{ fontSize: '12px', fontWeight: 'bold', margin: '0' }}>DETAILS OF EXPENSES:</h3>
+          <div style={{ textAlign: 'center', margin: '5px 0 5px 0' }}>
+            <h3 style={{ fontSize: '10px', fontWeight: 'bold', margin: '0' }}>DETAILS OF EXPENSES:</h3>
           </div>
 
           {/* Expenses Table */}
-          <table className="bill-table">
+          <table className="bill-table expenses-section">
             <thead>
               <tr>
                 <th style={{ width: '40%' }}></th>
@@ -263,7 +288,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           {/* Footer */}
           <div style={{ marginTop: '80px', textAlign: 'right' }}>
             <div style={{ marginBottom: '80px' }}>
-              <p style={{ margin: '0', fontWeight: 'bold' }}>FOR: White Way (Pvt) Ltd</p>
+              <p style={{ margin: '0', fontWeight: 'bold', fontSize: '14px' }}>FOR: White Way (Pvt) Ltd</p>
             </div>
           </div>
         </div>

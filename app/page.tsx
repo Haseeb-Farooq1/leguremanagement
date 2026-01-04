@@ -1136,7 +1136,7 @@ export default function HomePage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-5' : 'grid-cols-1'} lg:w-[1000px]`}>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-5' : 'grid-cols-4'} lg:w-[1000px]`}>
             {isAdmin && (
               <TabsTrigger value="ledger" className="flex items-center gap-2">
                 <FileText className="h-4 w-4" />
@@ -1165,16 +1165,14 @@ export default function HomePage() {
               <DollarSign className="h-4 w-4" />
               Advance Payments
             </TabsTrigger>
+            <TabsTrigger value="service-charges" className="flex items-center gap-2">
+              <Settings className="h-4 w-4" />
+              Management
+            </TabsTrigger>
             {isAdmin && (
               <TabsTrigger value="clients-summary" className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
                 Clients Summary
-              </TabsTrigger>
-            )}
-            {isAdmin && (
-              <TabsTrigger value="service-charges" className="flex items-center gap-2">
-                <Settings className="h-4 w-4" />
-                Service Charges
               </TabsTrigger>
             )}
           </TabsList>
@@ -1496,15 +1494,13 @@ export default function HomePage() {
             <AdvanceManager />
           </TabsContent>
 
+          <TabsContent value="service-charges" className="space-y-6">
+            <ServiceChargesManager />
+          </TabsContent>
+
           {isAdmin && (
             <TabsContent value="clients-summary" className="space-y-6">
               <ClientsSummaryReport />
-            </TabsContent>
-          )}
-
-          {isAdmin && (
-            <TabsContent value="service-charges" className="space-y-6">
-              <ServiceChargesManager />
             </TabsContent>
           )}
         </Tabs>

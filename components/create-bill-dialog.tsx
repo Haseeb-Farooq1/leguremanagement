@@ -548,7 +548,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
           date: formatDateForDB(data.date),
           in_class: data.in_class || null,
           your_ref: data.your_ref || null,
-          pkgs: data.pkgs ? parseInt(data.pkgs) : null,
+          pkgs: data.pkgs || null,
           gd_no: data.gd_no || null,
           date_gd: data.date_gd ? formatDateForDB(data.date_gd) : null,
           gw: data.gw ? parseFloat(data.gw) : null,
@@ -810,7 +810,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                     <FormItem>
                       <FormLabel>PKGS</FormLabel>
                       <FormControl>
-                        <Input type="number" {...field} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

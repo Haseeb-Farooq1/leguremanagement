@@ -5,9 +5,9 @@ import { createClient } from "@/lib/supabase/client"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Building2, RefreshCw, Plus } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { Building2, RefreshCw, Plus, Search } from "lucide-react"
 import { TransactionTable } from "./transaction-table"
-import { AddCompanyDialog } from "./add-company-dialog"
 import { useToast } from "@/hooks/use-toast"
 
 interface Company {
@@ -23,6 +23,7 @@ export function CompanySelector() {
   const [selectedCompany, setSelectedCompany] = useState<Company | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
   const { toast } = useToast()
   const supabase = createClient()
 
@@ -81,25 +82,15 @@ export function CompanySelector() {
     setSelectedCompany(company || null)
   }
 
-  const handleCompanyAdded = useCallback(async () => {
-    console.log("Company added successfully, refreshing list...")
-    
-    // Show immediate feedback
-    toast({
-      title: "Success",
-      description: "Company added! Refreshing list...",
-    })
-    
-    // Refresh the companies list
-    await fetchCompanies()
-    
-    // Optionally select the newly added company
-    // We could implement this by passing the new company ID back from the dialog
-  }, [fetchCompanies, toast])
-
   const handleRefresh = () => {
     fetchCompanies()
   }
+
+  // Filter companies based on search query
+  const filteredCompanies = companies.filter((company) =>
+    company.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    company.location?.toLowerCase().includes(searchQuery.toLowerCase())
+  )
 
   if (loading && !refreshing) {
     return (
@@ -116,12 +107,22 @@ export function CompanySelector() {
         <div className="space-y-2 flex-1">
           <label className="text-sm font-medium text-foreground">Select Company</label>
           <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search companies by name or location..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            
             <Select onValueChange={handleCompanySelect} value={selectedCompany?.id || ""}>
-              <SelectTrigger className="flex-1">
-                <SelectValue placeholder="Choose a company to manage" />
+              <SelectTrigger className="w-[300px]">
+                <SelectValue placeholder="Choose a company" />
               </SelectTrigger>
               <SelectContent>
-                {companies.map((company) => (
+                {filteredCompanies.map((company) => (
                   <SelectItem key={company.id} value={company.id}>
                     <div className="flex items-center gap-2">
                       <Building2 className="h-4 w-4" />
@@ -150,10 +151,9 @@ export function CompanySelector() {
         </div>
         
         <div className="flex flex-col items-end gap-2">
-          <AddCompanyDialog onSuccess={handleCompanyAdded} />
           {companies.length > 0 && (
             <div className="text-xs text-muted-foreground">
-              {companies.length} companies registered
+              {filteredCompanies.length} {filteredCompanies.length === 1 ? 'company' : 'companies'} {searchQuery ? 'found' : 'registered'}
             </div>
           )}
         </div>
@@ -173,9 +173,8 @@ export function CompanySelector() {
             <Building2 className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium text-foreground mb-2">No Companies Found</h3>
             <p className="text-muted-foreground text-center mb-6 max-w-sm">
-              Get started by adding your first company to manage their clearing transactions and financial records.
+              No companies have been added yet. Please add companies from the Management tab.
             </p>
-            <AddCompanyDialog onSuccess={handleCompanyAdded} />
           </CardContent>
         </Card>
       )}
@@ -184,35 +183,37 @@ export function CompanySelector() {
       {companies.length > 0 && !selectedCompany && (
         <Card>
           <CardContent className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Registered Companies ({companies.length})</h3>
-            <div className="grid gap-3">
-              {companies.slice(0, 5).map((company) => (
-                <div 
-                  key={company.id} 
-                  className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
-                  onClick={() => handleCompanySelect(company.id)}
-                >
-                  <div className="flex items-center gap-3">
-                    <Building2 className="h-5 w-5 text-primary" />
-                    <div>
-                      <div className="font-medium">{company.name}</div>
-                      {company.location && (
-                        <div className="text-sm text-muted-foreground">{company.location}</div>
-                      )}
+            <h3 className="text-lg font-semibold mb-4">
+              {searchQuery ? `Search Results (${filteredCompanies.length})` : `Registered Companies (${companies.length})`}
+            </h3>
+            {filteredCompanies.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No companies found matching "{searchQuery}"
+              </div>
+            ) : (
+              <div className="grid gap-3 max-h-[600px] overflow-y-auto">
+                {filteredCompanies.map((company) => (
+                  <div 
+                    key={company.id} 
+                    className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
+                    onClick={() => handleCompanySelect(company.id)}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Building2 className="h-5 w-5 text-primary" />
+                      <div>
+                        <div className="font-medium">{company.name}</div>
+                        {company.location && (
+                          <div className="text-sm text-muted-foreground">{company.location}</div>
+                        )}
+                      </div>
                     </div>
+                    <Button variant="ghost" size="sm">
+                      View Transactions
+                    </Button>
                   </div>
-                  <Button variant="ghost" size="sm">
-                    View Transactions
-                  </Button>
-                </div>
-              ))}
-              
-              {companies.length > 5 && (
-                <div className="text-center text-sm text-muted-foreground mt-2">
-                  and {companies.length - 5} more companies...
-                </div>
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

@@ -8,6 +8,7 @@ import { Building2, MapPin } from "lucide-react"
 import { EditServiceChargesDialog } from "./edit-service-charges-dialog"
 import { GlobalSalesTaxDialog } from "./global-sales-tax-dialog"
 import { GlobalGdFilingDialog } from "./global-gd-filing-dialog"
+import { AddCompanyDialog } from "./add-company-dialog"
 
 interface Company {
   id: string
@@ -19,6 +20,7 @@ interface Company {
   sales_tax_lhr: number
   gd_filing_kar: number
   gd_filing_lhr: number
+  opening_balance: number
 }
 
 export function ServiceChargesManager() {
@@ -31,7 +33,7 @@ export function ServiceChargesManager() {
       setLoading(true)
       const { data, error } = await supabase
         .from("companies")
-        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr, gd_filing_kar, gd_filing_lhr")
+        .select("id, name, location, service_charges_kar, service_charges_lhr, sales_tax_kar, sales_tax_lhr, gd_filing_kar, gd_filing_lhr, opening_balance")
         .order("name")
 
       if (error) {
@@ -67,25 +69,28 @@ export function ServiceChargesManager() {
     <div className="space-y-6">
       <div className="flex justify-between items-start">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Service Charges, GD Filing & Sales Tax Management</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Management</h2>
           <p className="text-muted-foreground">
-            Manage service charges, GD filing coupon amounts, and sales tax rates for each company across different cities
+            Manage companies, service charges, GD filing coupon amounts, and sales tax rates across different cities
           </p>
         </div>
-        {companies.length > 0 && (
-          <div className="flex gap-2">
-            <GlobalGdFilingDialog
-              currentKarachiAmount={companies[0]?.gd_filing_kar || 500}
-              currentLahoreAmount={companies[0]?.gd_filing_lhr || 500}
-              onSuccess={handleServiceChargesUpdate}
-            />
-            <GlobalSalesTaxDialog
-              currentKarachiRate={companies[0]?.sales_tax_kar || 15}
-              currentLahoreRate={companies[0]?.sales_tax_lhr || 16}
-              onSuccess={handleServiceChargesUpdate}
-            />
-          </div>
-        )}
+        <div className="flex gap-2">
+          <AddCompanyDialog onSuccess={handleServiceChargesUpdate} />
+          {companies.length > 0 && (
+            <>
+              <GlobalGdFilingDialog
+                currentKarachiAmount={companies[0]?.gd_filing_kar || 500}
+                currentLahoreAmount={companies[0]?.gd_filing_lhr || 500}
+                onSuccess={handleServiceChargesUpdate}
+              />
+              <GlobalSalesTaxDialog
+                currentKarachiRate={companies[0]?.sales_tax_kar || 15}
+                currentLahoreRate={companies[0]?.sales_tax_lhr || 16}
+                onSuccess={handleServiceChargesUpdate}
+              />
+            </>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
