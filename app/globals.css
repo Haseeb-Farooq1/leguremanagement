@@ -124,6 +124,12 @@
 
 /* Added print-specific styles */
 @media print {
+  /* Remove browser headers and footers */
+  @page {
+    margin: 0;
+    size: landscape;
+  }
+
   .no-print {
     display: none !important;
   }
@@ -132,16 +138,16 @@
     display: block !important;
   }
 
-  body {
-    margin: 0;
-    padding: 0;
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
     background: white !important;
     color: black !important;
+    height: 100%;
+    width: 100%;
   }
 
   * {
-    background: transparent !important;
-    color: black !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }

@@ -9,6 +9,7 @@ import { CreateBillDialog } from "./create-bill-dialog"
 import { ViewBillDialog } from "./view-bill-dialog"
 import { EditBillDialog } from "./edit-bill-dialog"
 import { useToast } from "@/hooks/use-toast"
+import { useAuth } from "@/hooks/use-auth"
 import {
   Table,
   TableBody,
@@ -59,7 +60,11 @@ export function BillManager() {
   const [editBillId, setEditBillId] = useState<string | null>(null)
   const [showEditDialog, setShowEditDialog] = useState(false)
   const { toast } = useToast()
+  const { user } = useAuth()
   const supabase = createClient()
+
+  // Check if user is admin
+  const isAdmin = user && (user.email === "haseebf793@gmail.com" || user.email === "whitewayint@hotmail.com")
 
   const fetchBills = useCallback(async () => {
     try {
@@ -310,15 +315,17 @@ export function BillManager() {
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          className="text-red-600 hover:text-red-700"
-                          onClick={() => handleDeleteBill(bill.id)}
-                          title="Delete Bill"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {isAdmin && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="text-red-600 hover:text-red-700"
+                            onClick={() => handleDeleteBill(bill.id)}
+                            title="Delete Bill"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
