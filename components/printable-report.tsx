@@ -75,12 +75,18 @@ export function PrintableReport({ company, transactions }: PrintableReportProps)
   return (
     <>
       <style jsx global>{`
+        @page {
+          size: A4;
+          margin: 15mm 10mm;
+        }
+        
         @media print {
           .print-report-content {
             display: block !important;
             position: static !important;
-            padding: 20px !important;
+            padding: 0 !important;
             background: white !important;
+            width: 100% !important;
           }
           .no-print {
             display: none !important;
@@ -101,10 +107,11 @@ export function PrintableReport({ company, transactions }: PrintableReportProps)
           }
         }
         .print-container {
-          max-width: 210mm;
-          margin: 0 auto;
+          width: 100%;
+          max-width: 100%;
+          margin: 0;
           font-family: Arial, sans-serif;
-          font-size: 12px;
+          font-size: 11px;
           line-height: 1.4;
         }
         .print-table {
@@ -112,11 +119,16 @@ export function PrintableReport({ company, transactions }: PrintableReportProps)
           border-collapse: collapse;
           margin-top: 15px;
           margin-bottom: 15px;
+          page-break-inside: auto;
+        }
+        .print-table tr {
+          page-break-inside: avoid;
+          page-break-after: auto;
         }
         .print-table th,
         .print-table td {
           border: 1px solid #333;
-          padding: 6px;
+          padding: 6px 4px;
           text-align: left;
           vertical-align: top;
           word-wrap: break-word;
@@ -125,16 +137,28 @@ export function PrintableReport({ company, transactions }: PrintableReportProps)
           background-color: #f5f5f5;
           font-weight: bold;
           text-align: center;
-          font-size: 11px;
+          font-size: 10px;
         }
         .summary-table {
           width: 100%;
+          max-width: 400px;
           border-collapse: collapse;
-          margin: 15px 0;
+          margin: 10px 0 20px 0;
         }
         .summary-table td {
           border: 1px solid #333;
-          padding: 8px;
+          padding: 10px 12px;
+        }
+        .summary-table td:first-child {
+          width: 60%;
+          font-weight: bold;
+          font-size: 12px;
+        }
+        .summary-table td:last-child {
+          width: 40%;
+          text-align: right;
+          font-weight: bold;
+          font-size: 13px;
         }
         .text-right {
           text-align: right;
@@ -151,20 +175,20 @@ export function PrintableReport({ company, transactions }: PrintableReportProps)
           <table className="summary-table">
             <tbody>
               <tr>
-                <td className="font-bold" style={{ width: '50%' }}>Total Receipts:</td>
+                <td className="font-bold">Total Bill Amount:</td>
                 <td className="text-right font-bold" style={{ color: '#059669' }}>
                   {formatCurrency(summary.totalReceipts)}
                 </td>
               </tr>
               <tr>
-                <td className="font-bold">Total Payments:</td>
+                <td className="font-bold">Total Payments Received:</td>
                 <td className="text-right font-bold" style={{ color: '#DC2626' }}>
                   {formatCurrency(summary.totalPayments)}
                 </td>
               </tr>
               <tr>
                 <td className="font-bold">Final Balance:</td>
-                <td className={`text-right font-bold`} style={{ color: summary.finalBalance >= 0 ? '#059669' : '#DC2626' }}>
+                <td className="text-right font-bold" style={{ color: summary.finalBalance >= 0 ? '#059669' : '#DC2626' }}>
                   {formatCurrency(summary.finalBalance)}
                 </td>
               </tr>

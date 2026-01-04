@@ -320,31 +320,45 @@ export function ClientsSummaryReport() {
               padding: 10px !important;
             }
 
-            /* Style the summary cards for print */
+            /* Style the summary cards for print - VERTICAL LAYOUT */
             .print-summary-cards {
-              display: grid !important;
-              grid-template-columns: repeat(5, 1fr) !important;
-              gap: 10px !important;
+              display: block !important;
+              width: 100% !important;
               margin-bottom: 20px !important;
             }
 
             .print-summary-card {
-              border: 1px solid #ccc !important;
-              padding: 8px !important;
-              text-align: center !important;
+              border: 1px solid #333 !important;
+              padding: 10px 12px !important;
               background: white !important;
+              display: flex !important;
+              justify-content: space-between !important;
+              align-items: center !important;
+              margin-bottom: 0 !important;
+              border-bottom: none !important;
+            }
+
+            .print-summary-card:last-child {
+              border-bottom: 1px solid #333 !important;
+            }
+
+            .print-summary-card > * {
+              display: contents !important;
             }
 
             .print-summary-card h3 {
-              font-size: 10px !important;
-              margin: 0 0 5px 0 !important;
+              font-size: 11px !important;
+              margin: 0 !important;
               font-weight: bold !important;
+              text-align: left !important;
+              flex: 1 !important;
             }
 
             .print-summary-card .value {
               font-size: 12px !important;
               font-weight: bold !important;
               margin: 0 !important;
+              text-align: right !important;
             }
 
             /* Style the table for print */
@@ -414,7 +428,7 @@ export function ClientsSummaryReport() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 print-summary-cards">
           <Card className="print-summary-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Sent Bills</CardTitle>
+              <CardTitle className="text-sm font-medium"><h3>Sent Bills</h3></CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -424,7 +438,7 @@ export function ClientsSummaryReport() {
 
           <Card className="print-summary-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Bill Amount</CardTitle>
+              <CardTitle className="text-sm font-medium"><h3>Total Bill Amount</h3></CardTitle>
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -436,7 +450,7 @@ export function ClientsSummaryReport() {
 
           <Card className="print-summary-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Advances</CardTitle>
+              <CardTitle className="text-sm font-medium"><h3>Total Advances</h3></CardTitle>
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -448,7 +462,7 @@ export function ClientsSummaryReport() {
 
           <Card className="print-summary-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Received</CardTitle>
+              <CardTitle className="text-sm font-medium"><h3>Total Received</h3></CardTitle>
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -460,7 +474,7 @@ export function ClientsSummaryReport() {
 
           <Card className="print-summary-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Outstanding</CardTitle>
+              <CardTitle className="text-sm font-medium"><h3>Total Outstanding</h3></CardTitle>
               <TrendingDown className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>

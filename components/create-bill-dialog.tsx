@@ -520,9 +520,9 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
     const totalPaidByUs = expenses.reduce((sum, item) => 
       sum + (parseFloat(item.paid_by_us) || 0), 0
     )
-    const totalAmount = totalPaidByParty + totalPaidByUs
+    const totalAmount = totalPaidByUs
     const advanceAmount = parseFloat(form.getValues("advance_amount") || "0")
-    const balanceAmount = totalAmount - advanceAmount
+    const balanceAmount = totalPaidByUs - advanceAmount
 
     return {
       totalPaidByParty,

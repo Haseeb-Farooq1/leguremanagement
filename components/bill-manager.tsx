@@ -260,8 +260,7 @@ export function BillManager() {
                   <TableHead>Company</TableHead>
                   <TableHead>City</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead>Total Amount</TableHead>
-                  <TableHead>Balance</TableHead>
+                  <TableHead>Bill Amount</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
@@ -291,7 +290,6 @@ export function BillManager() {
                         {bill.description || "No description"}
                       </div>
                     </TableCell>
-                    <TableCell>{formatCurrency(bill.total_amount)}</TableCell>
                     <TableCell>
                       <span className={bill.balance_amount > 0 ? "text-red-600" : "text-green-600"}>
                         {formatCurrency(bill.balance_amount)}
