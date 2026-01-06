@@ -101,16 +101,26 @@ export function ClientsSummaryReport() {
         // Get the most recent bill's city from bills table for location context
         const mostRecentBillLocation = billsData && billsData.length > 0 ? billsData[0].city : null
 
+        // Calculate actual payments received (transactions with payment_amount where company owes us)
+        // In the ledger, when a company pays us, it reduces their balance
+        const actualPaymentsReceived = transactionsData?.reduce((sum, transaction) => {
+          // Payments that reduce company debt (credits to their account)
+          if (transaction.payment_amount > 0 && transaction.receipt_amount === 0) {
+            return sum + transaction.payment_amount
+          }
+          return sum
+        }, 0) || 0
+
         summaries.push({
           id: company.id,
           name: company.name,
           location: company.location,
           billLocation: mostRecentBillLocation,
           totalBills: billTransactions.length,
-          totalBillAmount: totalReceipts, // Total receipts from ledger
-          totalAdvances: totalPayments, // Total payments from ledger  
-          totalReceived: totalReceipts - Math.abs(finalBalance), // Amount actually received
-          totalBalance: Math.abs(finalBalance), // Outstanding balance
+          totalBillAmount: totalReceipts, // Total bills issued
+          totalAdvances: totalPayments, // Total advances/payments from ledger  
+          totalReceived: actualPaymentsReceived, // Actual payment transactions received
+          totalBalance: totalReceipts - actualPaymentsReceived, // Outstanding = Total Bills - Received
           lastBillDate,
           lastAdvanceDate: null // Not easily derivable from current transaction structure
         })

@@ -460,89 +460,7 @@ export default function HomePage() {
       console.log("Starting to approve review bills. Bills:", reviewBills)
 
       for (const bill of reviewBills) {
-        console.log("Processing review bill:", bill)
-        
-        if (bill.action_type === 'updated') {
-          // Update existing transaction
-          const { data: existingTransaction, error: findError } = await supabase
-            .from("transactions")
-            .select("*")
-            .eq("company_id", bill.company_id)
-            .ilike("description", `%Bill ${bill.bill_no}%`)
-            .single()
-
-          if (findError) {
-            console.error("Error finding existing transaction:", findError)
-            throw findError
-          }
-
-          const { error: updateError } = await supabase
-            .from("transactions")
-            .update({
-              transaction_date: bill.date,
-              description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
-              receipt_amount: bill.total_amount,
-              payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
-            })
-            .eq("id", existingTransaction.id)
-
-          if (updateError) {
-            console.error("Error updating transaction:", updateError)
-            throw updateError
-          }
-
-          console.log("Successfully updated transaction for bill:", bill.bill_no)
-        } else {
-          // Create new transaction
-          const { data: lastTransaction, error: serialError } = await supabase
-            .from("transactions")
-            .select("serial_number")
-            .eq("company_id", bill.company_id)
-            .order("serial_number", { ascending: false })
-            .limit(1)
-
-          if (serialError) {
-            console.error("Error getting serial number:", serialError)
-            throw serialError
-          }
-
-          const nextSerial = lastTransaction && lastTransaction.length > 0 
-            ? lastTransaction[0].serial_number + 1 
-            : 1
-
-          const transactionData = {
-            company_id: bill.company_id,
-            serial_number: nextSerial,
-            transaction_date: bill.date,
-            description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
-            receipt_amount: bill.total_amount,
-            payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
-          }
-
-          const { error: insertError } = await supabase
-            .from("transactions")
-            .insert(transactionData)
-
-          if (insertError) {
-            console.error("Error inserting transaction:", insertError)
-            throw insertError
-          }
-
-          console.log("Successfully created transaction for bill:", bill.bill_no)
-        }
-
-        // Update bill status to 'sent' since it's now approved and in the ledger
-        const { error: updateError } = await supabase
-          .from("bills")
-          .update({ status: "sent" })
-          .eq("id", bill.id)
-
-        if (updateError) {
-          console.error("Error updating bill status:", updateError)
-          throw updateError
-        }
-
-        console.log("Successfully updated bill status for:", bill.bill_no)
+        await approveSingleReviewBill(bill)
       }
 
       await fetchReviewBills()
@@ -559,6 +477,119 @@ export default function HomePage() {
       toast({
         title: "Error",
         description: error?.message || "Failed to approve bills. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const approveSingleReviewBill = async (bill: any) => {
+    console.log("Processing review bill:", bill)
+    
+    if (bill.action_type === 'updated') {
+      // Update existing transaction
+      const { data: existingTransaction, error: findError } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("company_id", bill.company_id)
+        .ilike("description", `%Bill ${bill.bill_no}%`)
+        .single()
+
+      if (findError) {
+        console.error("Error finding existing transaction:", findError)
+        throw findError
+      }
+
+      const { error: updateError } = await supabase
+        .from("transactions")
+        .update({
+          transaction_date: bill.date,
+          description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+          receipt_amount: bill.total_amount,
+          payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+        })
+        .eq("id", existingTransaction.id)
+
+      if (updateError) {
+        console.error("Error updating transaction:", updateError)
+        throw updateError
+      }
+
+      console.log("Successfully updated transaction for bill:", bill.bill_no)
+    } else {
+      // Create new transaction
+      const { data: lastTransaction, error: serialError } = await supabase
+        .from("transactions")
+        .select("serial_number")
+        .eq("company_id", bill.company_id)
+        .order("serial_number", { ascending: false })
+        .limit(1)
+
+      if (serialError) {
+        console.error("Error getting serial number:", serialError)
+        throw serialError
+      }
+
+      const nextSerial = lastTransaction && lastTransaction.length > 0 
+        ? lastTransaction[0].serial_number + 1 
+        : 1
+
+      const transactionData = {
+        company_id: bill.company_id,
+        serial_number: nextSerial,
+        transaction_date: bill.date,
+        description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+        receipt_amount: bill.total_amount,
+        payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+      }
+
+      const { error: insertError } = await supabase
+        .from("transactions")
+        .insert(transactionData)
+
+      if (insertError) {
+        console.error("Error inserting transaction:", insertError)
+        throw insertError
+      }
+
+      console.log("Successfully created transaction for bill:", bill.bill_no)
+    }
+
+    // Update bill status to 'sent' since it's now approved and in the ledger
+    const { error: updateError } = await supabase
+      .from("bills")
+      .update({ status: "sent" })
+      .eq("id", bill.id)
+
+    if (updateError) {
+      console.error("Error updating bill status:", updateError)
+      throw updateError
+    }
+
+    console.log("Successfully updated bill status for:", bill.bill_no)
+  }
+
+  const approveSpecificReviewBill = async (billId: string) => {
+    const bill = reviewBills.find(b => b.id === billId)
+    if (!bill) return
+
+    try {
+      setLoading(true)
+      await approveSingleReviewBill(bill)
+      
+      await fetchReviewBills()
+      await fetchPendingBills()
+
+      toast({
+        title: "Success",
+        description: `Bill ${bill.bill_no} approved and added to ledger!`,
+      })
+    } catch (error: any) {
+      console.error("Error approving bill:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to approve bill. Please try again.",
         variant: "destructive",
       })
     } finally {
@@ -1214,6 +1245,16 @@ export default function HomePage() {
                           <span className="text-muted-foreground">{bill.company_name}</span>
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => approveSpecificReviewBill(bill.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                              title="Approve this bill"
+                            >
+                              <CheckCircle className="h-3 w-3" />
+                            </Button>
                             <Button
                               size="sm"
                               variant="ghost"
