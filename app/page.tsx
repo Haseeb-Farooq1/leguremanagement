@@ -597,6 +597,107 @@ export default function HomePage() {
     }
   }
 
+  const approveSpecificPendingBill = async (billId: string) => {
+    const bill = pendingBills.find(b => b.id === billId)
+    if (!bill) return
+
+    try {
+      setLoading(true)
+      console.log("Processing pending bill:", bill)
+      
+      // Get the next serial number for this company
+      const { data: lastTransaction, error: serialError } = await supabase
+        .from("transactions")
+        .select("serial_number")
+        .eq("company_id", bill.company_id)
+        .order("serial_number", { ascending: false })
+        .limit(1)
+
+      if (serialError) {
+        console.error("Error getting serial number:", serialError)
+        throw serialError
+      }
+
+      const nextSerial = lastTransaction && lastTransaction.length > 0 
+        ? lastTransaction[0].serial_number + 1 
+        : 1
+
+      console.log("Next serial number:", nextSerial)
+
+      // Add bill as a transaction to the ledger
+      const transactionData = {
+        company_id: bill.company_id,
+        serial_number: nextSerial,
+        transaction_date: bill.date,
+        description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+        receipt_amount: bill.total_amount,
+        payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+      }
+
+      // Try to insert transaction
+      try {
+        const { error: insertError } = await supabase
+          .from("transactions")
+          .insert({
+            ...transactionData,
+            balance: bill.balance_amount
+          })
+
+        if (insertError) {
+          // If balance column doesn't exist, try without it
+          if (insertError.message?.includes("balance") || insertError.message?.includes("column")) {
+            console.log("Balance column not found, inserting without balance field...")
+            const { error: insertError2 } = await supabase
+              .from("transactions")
+              .insert(transactionData)
+            
+            if (insertError2) {
+              console.error("Error inserting transaction without balance:", insertError2)
+              throw insertError2
+            }
+          } else {
+            console.error("Error inserting transaction:", insertError)
+            throw insertError
+          }
+        }
+      } catch (error) {
+        console.error("Error in transaction insert:", error)
+        throw error
+      }
+
+      console.log("Successfully inserted transaction for bill:", bill.bill_no)
+
+      // Update bill status to 'sent' since it's now in the ledger
+      const { error: updateError } = await supabase
+        .from("bills")
+        .update({ status: "sent" })
+        .eq("id", bill.id)
+
+      if (updateError) {
+        console.error("Error updating bill status:", updateError)
+        throw updateError
+      }
+
+      console.log("Successfully updated bill status for:", bill.bill_no)
+      
+      await fetchPendingBills()
+
+      toast({
+        title: "Success",
+        description: `Bill ${bill.bill_no} added to ledger successfully!`,
+      })
+    } catch (error: any) {
+      console.error("Error approving pending bill:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to add bill to ledger. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const addAdvancesToLedger = async () => {
     if (pendingAdvances.length === 0) {
       toast({
@@ -1174,14 +1275,16 @@ export default function HomePage() {
                 Ledger Management
                 {(pendingBills.length > 0 || reviewBills.length > 0 || pendingAdvances.length > 0 || reviewAdvances.length > 0) && (
                   <div className="flex gap-1">
-                    {(reviewBills.length > 0 || reviewAdvances.length > 0) && (
-                      <Badge variant="default" className="ml-1">
-                        {reviewBills.length + reviewAdvances.length}
+                    {/* Blue badge for updated bills/advances */}
+                    {(reviewBills.filter(bill => bill.action_type === 'updated').length > 0 || reviewAdvances.filter(adv => adv.action_type === 'updated').length > 0) && (
+                      <Badge variant="default" className="ml-1 bg-blue-600">
+                        {reviewBills.filter(bill => bill.action_type === 'updated').length + reviewAdvances.filter(adv => adv.action_type === 'updated').length}
                       </Badge>
                     )}
-                    {(pendingBills.length > 0 || pendingAdvances.length > 0) && (
-                      <Badge variant="destructive" className="ml-1">
-                        {pendingBills.length + pendingAdvances.length}
+                    {/* Yellow badge for new bills/advances */}
+                    {(pendingBills.length > 0 || reviewBills.filter(bill => bill.action_type === 'new').length > 0 || pendingAdvances.length > 0 || reviewAdvances.filter(adv => adv.action_type === 'new').length > 0) && (
+                      <Badge variant="destructive" className="ml-1 bg-yellow-600">
+                        {pendingBills.length + reviewBills.filter(bill => bill.action_type === 'new').length + pendingAdvances.length + reviewAdvances.filter(adv => adv.action_type === 'new').length}
                       </Badge>
                     )}
                   </div>
@@ -1210,28 +1313,28 @@ export default function HomePage() {
 
           {isAdmin && (
             <TabsContent value="ledger" className="space-y-6">
-            {/* Review Bills Section */}
-            {reviewBills.length > 0 && (
+            {/* Updated Bills Section - Only bills that were edited */}
+            {reviewBills.filter(bill => bill.action_type === 'updated').length > 0 && (
               <Card className="border-blue-200 bg-blue-50">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-blue-800">
                     <CheckCircle className="h-5 w-5" />
-                    Bills Pending Review
+                    Updated Bills Pending Review
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
                     <p className="text-blue-700">
-                      You have {reviewBills.length} bill(s) pending review before adding to the ledger.
+                      You have {reviewBills.filter(bill => bill.action_type === 'updated').length} updated bill(s) pending review before adding to the ledger.
                     </p>
                     
                     <div className="space-y-2 max-h-40 overflow-y-auto">
-                      {reviewBills.map((bill) => (
+                      {reviewBills.filter(bill => bill.action_type === 'updated').map((bill) => (
                         <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
-                            <Badge variant={bill.action_type === 'new' ? 'default' : 'secondary'} className="text-xs">
-                              {bill.action_type === 'new' ? 'New' : 'Updated'}
+                            <Badge variant="secondary" className="text-xs">
+                              Updated
                             </Badge>
                             <Button
                               size="sm"
@@ -1271,21 +1374,31 @@ export default function HomePage() {
 
                     <div className="flex gap-2">
                       <Button 
-                        onClick={approveReviewBills}
+                        onClick={() => {
+                          // Approve only updated bills
+                          const updatedBills = reviewBills.filter(bill => bill.action_type === 'updated')
+                          if (updatedBills.length === 0) return
+                          approveReviewBills()
+                        }}
                         disabled={loading}
                         className="flex-1 flex items-center gap-2"
                       >
                         <CheckCircle className="h-4 w-4" />
-                        {loading ? "Approving..." : `Approve & Add ${reviewBills.length} Bill(s) to Ledger`}
+                        {loading ? "Approving..." : `Approve & Add ${reviewBills.filter(bill => bill.action_type === 'updated').length} Updated Bill(s) to Ledger`}
                       </Button>
                       <Button
                         variant="outline"
-                        onClick={discardReviewBills}
+                        onClick={() => {
+                          // Discard only updated bills
+                          const updatedBillIds = reviewBills.filter(bill => bill.action_type === 'updated').map(b => b.id)
+                          if (updatedBillIds.length === 0) return
+                          discardReviewBills()
+                        }}
                         disabled={loading}
                         className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
                       >
                         <X className="h-4 w-4" />
-                        {loading ? "Discarding..." : `Discard ${reviewBills.length} Bill(s)`}
+                        {loading ? "Discarding..." : `Discard ${reviewBills.filter(bill => bill.action_type === 'updated').length} Updated Bill(s)`}
                       </Button>
                     </div>
                   </div>
@@ -1293,26 +1406,30 @@ export default function HomePage() {
               </Card>
             )}
 
-            {/* Pending Bills Notification */}
-            {pendingBills.length > 0 && (
+            {/* New Bills Section - Combines draft bills and new review bills */}
+            {(pendingBills.length > 0 || reviewBills.filter(bill => bill.action_type === 'new').length > 0) && (
               <Card className="border-yellow-200 bg-yellow-50">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-yellow-800">
                     <AlertCircle className="h-5 w-5" />
-                    Pending Bills
+                    New Bills
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
                     <p className="text-yellow-700">
-                      You have {pendingBills.length} bill(s) that haven't been added to the ledger yet.
+                      You have {pendingBills.length + reviewBills.filter(bill => bill.action_type === 'new').length} new bill(s) that haven't been added to the ledger yet.
                     </p>
                     
-                    <div className="space-y-2 max-h-32 overflow-y-auto">
-                      {pendingBills.slice(0, 3).map((bill) => (
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {/* Show new bills from review section first */}
+                      {reviewBills.filter(bill => bill.action_type === 'new').map((bill) => (
                         <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
+                            <Badge variant="default" className="text-xs">
+                              New
+                            </Badge>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1328,6 +1445,16 @@ export default function HomePage() {
                             <Button
                               size="sm"
                               variant="ghost"
+                              onClick={() => approveSpecificReviewBill(bill.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                              title="Add this bill to ledger"
+                            >
+                              <CheckCircle className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
                               onClick={() => discardSpecificBill(bill.id)}
                               disabled={loading}
                               className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
@@ -1337,30 +1464,85 @@ export default function HomePage() {
                           </div>
                         </div>
                       ))}
-                      {pendingBills.length > 3 && (
-                        <div className="text-sm text-muted-foreground text-center">
-                          ... and {pendingBills.length - 3} more
+                      {/* Then show draft bills */}
+                      {pendingBills.map((bill) => (
+                        <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Bill {bill.bill_no}</span>
+                            <Badge variant="default" className="text-xs">
+                              New
+                            </Badge>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setViewingBill(bill)}
+                              className="h-6 w-6 p-0"
+                            >
+                              <Eye className="h-3 w-3" />
+                            </Button>
+                          </div>
+                          <span className="text-muted-foreground">{bill.company_name}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => approveSpecificPendingBill(bill.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                              title="Add this bill to ledger"
+                            >
+                              <CheckCircle className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => discardSpecificBill(bill.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
                         </div>
-                      )}
+                      ))}
                     </div>
 
                     <div className="flex gap-2">
                       <Button 
-                        onClick={addBillsToLedger}
+                        onClick={() => {
+                          // Add both pending bills and new review bills
+                          const newReviewBills = reviewBills.filter(bill => bill.action_type === 'new')
+                          if (newReviewBills.length > 0) {
+                            approveReviewBills()
+                          }
+                          if (pendingBills.length > 0) {
+                            addBillsToLedger()
+                          }
+                        }}
                         disabled={loading}
                         className="flex-1 flex items-center gap-2"
                       >
                         <CheckCircle className="h-4 w-4" />
-                        {loading ? "Adding to Ledger..." : `Add ${pendingBills.length} Bill(s) to Ledger`}
+                        {loading ? "Adding to Ledger..." : `Add ${pendingBills.length + reviewBills.filter(bill => bill.action_type === 'new').length} New Bill(s) to Ledger`}
                       </Button>
                       <Button
                         variant="outline"
-                        onClick={discardPendingBills}
+                        onClick={() => {
+                          // Discard both pending bills and new review bills
+                          const newReviewBills = reviewBills.filter(bill => bill.action_type === 'new')
+                          if (newReviewBills.length > 0) {
+                            discardReviewBills()
+                          }
+                          if (pendingBills.length > 0) {
+                            discardPendingBills()
+                          }
+                        }}
                         disabled={loading}
                         className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
                       >
                         <X className="h-4 w-4" />
-                        {loading ? "Discarding..." : `Discard ${pendingBills.length} Bill(s)`}
+                        {loading ? "Discarding..." : `Discard ${pendingBills.length + reviewBills.filter(bill => bill.action_type === 'new').length} New Bill(s)`}
                       </Button>
                     </div>
                   </div>

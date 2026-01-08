@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -83,14 +83,24 @@ export function BillManager() {
 
       if (error) {
         console.error("Error fetching companies:", error)
+        toast({
+          title: "Error",
+          description: error.message || "Failed to fetch companies. Please check your database connection.",
+          variant: "destructive",
+        })
         return
       }
 
       setCompanies(data || [])
     } catch (error) {
       console.error("Error:", error)
+      toast({
+        title: "Error",
+        description: "Failed to fetch companies. Please check your database connection.",
+        variant: "destructive",
+      })
     }
-  }, [supabase])
+  }, [supabase, toast])
 
   const fetchBills = useCallback(async () => {
     try {
@@ -132,9 +142,66 @@ export function BillManager() {
   }, [supabase, refreshing])
 
   useEffect(() => {
-    fetchCompanies()
+    // Only fetch companies once on mount
+    if (companies.length === 0) {
+      fetchCompanies()
+    }
     fetchBills()
-  }, [fetchCompanies, fetchBills])
+  }, [])
+
+  // Filter bills globally by bill search query
+  const filteredBills = useMemo(() => {
+    return bills.filter(bill => {
+      const matchesBillSearch = billSearchQuery === "" || 
+        bill.bill_no.toLowerCase().includes(billSearchQuery.toLowerCase()) ||
+        bill.description?.toLowerCase().includes(billSearchQuery.toLowerCase()) ||
+        bill.gd_no?.toLowerCase().includes(billSearchQuery.toLowerCase())
+      
+      return matchesBillSearch
+    })
+  }, [bills, billSearchQuery])
+
+  // Filter companies based on search query and filtered bills
+  const filteredCompanies = useMemo(() => {
+    return companies.filter((company) => {
+      const hasMatchingName = company.name.toLowerCase().includes(searchQuery.toLowerCase())
+      const hasMatchingLocation = company.location?.toLowerCase().includes(searchQuery.toLowerCase())
+      const hasBills = filteredBills.some(bill => bill.company_id === company.id)
+      
+      return (hasMatchingName || hasMatchingLocation) && hasBills
+    })
+  }, [companies, searchQuery, filteredBills])
+
+  // Auto-select company when searching by bill number
+  useEffect(() => {
+    if (billSearchQuery && filteredBills.length > 0) {
+      // Get all companies with matching bills
+      const uniqueCompanyIds = [...new Set(filteredBills.map(b => b.company_id))]
+      
+      if (uniqueCompanyIds.length === 1) {
+        // If only one company has matching bills, auto-select it
+        const company = companies.find(c => c.id === uniqueCompanyIds[0])
+        if (company && (!selectedCompany || selectedCompany.id !== company.id)) {
+          setSelectedCompany(company)
+        }
+      } else if (uniqueCompanyIds.length > 1) {
+        // If multiple companies have matching bills
+        if (selectedCompany && !uniqueCompanyIds.includes(selectedCompany.id)) {
+          // Current selected company doesn't have the searched bill, switch to first match
+          const company = companies.find(c => c.id === uniqueCompanyIds[0])
+          if (company) {
+            setSelectedCompany(company)
+          }
+        } else if (!selectedCompany) {
+          // No company selected, select the first one with matching bills
+          const company = companies.find(c => c.id === uniqueCompanyIds[0])
+          if (company) {
+            setSelectedCompany(company)
+          }
+        }
+      }
+    }
+  }, [billSearchQuery, filteredBills, companies, selectedCompany])
 
   const handleBillCreated = () => {
     setShowCreateDialog(false)
@@ -152,7 +219,10 @@ export function BillManager() {
   }
 
   const handleRefresh = () => {
-    fetchCompanies()
+    // Only refresh companies if none exist
+    if (companies.length === 0) {
+      fetchCompanies()
+    }
     fetchBills()
   }
 
@@ -329,25 +399,6 @@ export function BillManager() {
       </Badge>
     )
   }
-
-  // Filter bills globally by bill search query
-  const filteredBills = bills.filter(bill => {
-    const matchesBillSearch = billSearchQuery === "" || 
-      bill.bill_no.toLowerCase().includes(billSearchQuery.toLowerCase()) ||
-      bill.description?.toLowerCase().includes(billSearchQuery.toLowerCase()) ||
-      bill.gd_no?.toLowerCase().includes(billSearchQuery.toLowerCase())
-    
-    return matchesBillSearch
-  })
-
-  // Filter companies based on search query and filtered bills
-  const filteredCompanies = companies.filter((company) => {
-    const hasMatchingName = company.name.toLowerCase().includes(searchQuery.toLowerCase())
-    const hasMatchingLocation = company.location?.toLowerCase().includes(searchQuery.toLowerCase())
-    const hasBills = filteredBills.some(bill => bill.company_id === company.id)
-    
-    return (hasMatchingName || hasMatchingLocation) && hasBills
-  })
 
   // Get bills for selected company from already filtered bills
   const getCompanyBills = (companyId: string) => {

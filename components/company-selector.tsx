@@ -64,7 +64,7 @@ export function CompanySelector() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [supabase])
+  }, [supabase, refreshing, toast])
 
   // Handle cleanup of selected company when companies list changes
   useEffect(() => {
@@ -74,8 +74,9 @@ export function CompanySelector() {
   }, [companies, selectedCompany])
 
   useEffect(() => {
+    // Only fetch companies once on mount
     fetchCompanies()
-  }, [fetchCompanies])
+  }, [])
 
   const handleCompanySelect = (companyId: string) => {
     const company = companies.find((c) => c.id === companyId)

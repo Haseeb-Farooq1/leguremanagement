@@ -16,7 +16,7 @@ interface CompanySummaryRow {
 }
 
 export default function SummaryPage() {
-  const supabase = createClient()
+  const [supabase] = useState(() => createClient())
   const [rows, setRows] = useState<CompanySummaryRow[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -57,7 +57,7 @@ export default function SummaryPage() {
       setLoading(false)
     }
     load()
-  }, [supabase])
+  }, [])
 
   const totals = rows.reduce((acc, r) => {
     acc.total_bills += r.total_bills

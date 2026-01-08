@@ -26,7 +26,7 @@ interface Company {
 export function ServiceChargesManager() {
   const [companies, setCompanies] = useState<Company[]>([])
   const [loading, setLoading] = useState(true)
-  const supabase = createClient()
+  const [supabase] = useState(() => createClient())
 
   const fetchCompanies = async () => {
     try {
