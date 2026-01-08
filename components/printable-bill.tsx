@@ -216,7 +216,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
               <tr>
                 <td className="font-bold bg-gray">G.W</td>
                 <td>{bill.gw ? `${bill.gw} KG` : ''}</td>
-                <td className="font-bold bg-gray">L/C NO:</td>
+                <td className="font-bold bg-gray">DISPATCHED TO:</td>
                 <td>{bill.lc_no || ''}</td>
                 <td className="font-bold bg-gray">DATE</td>
                 <td>{bill.date_lc ? formatDate(bill.date_lc) : ''}</td>

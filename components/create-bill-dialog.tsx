@@ -894,7 +894,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                   name="lc_no"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>L/C No.</FormLabel>
+                      <FormLabel>Dispatched to</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>

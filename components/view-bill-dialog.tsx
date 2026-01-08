@@ -284,7 +284,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100">G.W</td>
                 <td className="border border-black p-2">{bill.gw ? `${bill.gw} KG` : ''}</td>
-                <td className="border border-black p-2 font-bold bg-gray-100">L/C NO:</td>
+                <td className="border border-black p-2 font-bold bg-gray-100">DISPATCHED TO:</td>
                 <td className="border border-black p-2">{bill.lc_no || ''}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100">DATE</td>
                 <td className="border border-black p-2">{bill.date_lc ? formatDate(bill.date_lc) : ''}</td>

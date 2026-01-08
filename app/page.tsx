@@ -1268,22 +1268,22 @@ export default function HomePage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-5' : 'grid-cols-4'} lg:w-[1000px]`}>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-5' : 'grid-cols-4'}`}>
             {isAdmin && (
-              <TabsTrigger value="ledger" className="flex items-center gap-2">
-                <FileText className="h-4 w-4" />
-                Ledger Management
+              <TabsTrigger value="ledger" className="flex items-center gap-1 px-2">
+                <FileText className="h-4 w-4 flex-shrink-0" />
+                <span className="truncate">Ledger</span>
                 {(pendingBills.length > 0 || reviewBills.length > 0 || pendingAdvances.length > 0 || reviewAdvances.length > 0) && (
-                  <div className="flex gap-1">
+                  <div className="flex gap-0.5 flex-shrink-0">
                     {/* Blue badge for updated bills/advances */}
                     {(reviewBills.filter(bill => bill.action_type === 'updated').length > 0 || reviewAdvances.filter(adv => adv.action_type === 'updated').length > 0) && (
-                      <Badge variant="default" className="ml-1 bg-blue-600">
+                      <Badge variant="default" className="bg-blue-600 h-4 min-w-[18px] px-1 text-[10px] leading-none py-0.5">
                         {reviewBills.filter(bill => bill.action_type === 'updated').length + reviewAdvances.filter(adv => adv.action_type === 'updated').length}
                       </Badge>
                     )}
                     {/* Yellow badge for new bills/advances */}
                     {(pendingBills.length > 0 || reviewBills.filter(bill => bill.action_type === 'new').length > 0 || pendingAdvances.length > 0 || reviewAdvances.filter(adv => adv.action_type === 'new').length > 0) && (
-                      <Badge variant="destructive" className="ml-1 bg-yellow-600">
+                      <Badge variant="destructive" className="bg-yellow-600 h-4 min-w-[18px] px-1 text-[10px] leading-none py-0.5">
                         {pendingBills.length + reviewBills.filter(bill => bill.action_type === 'new').length + pendingAdvances.length + reviewAdvances.filter(adv => adv.action_type === 'new').length}
                       </Badge>
                     )}

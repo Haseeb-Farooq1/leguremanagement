@@ -940,7 +940,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                   name="lc_no"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>L/C No.</FormLabel>
+                      <FormLabel>Dispatched to</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>
