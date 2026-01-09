@@ -219,18 +219,13 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="!max-w-[90vw] !w-[90vw] max-h-[95vh] overflow-y-auto sm:!max-w-[90vw] md:!max-w-[90vw] lg:!max-w-[90vw] xl:!max-w-[90vw]">
-        <DialogHeader>
+        <DialogHeader className="pr-10">
           <div className="flex items-center justify-between">
             <DialogTitle>View Bill - {bill.bill_no}</DialogTitle>
-            <div className="flex items-center gap-2">
-              <Button onClick={handlePrint} size="sm" variant="outline">
-                <Printer className="h-4 w-4 mr-2" />
-                Print
-              </Button>
-              <Button onClick={() => onOpenChange(false)} size="sm" variant="ghost">
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
+            <Button onClick={handlePrint} size="sm" variant="outline">
+              <Printer className="h-4 w-4 mr-2" />
+              Print
+            </Button>
           </div>
         </DialogHeader>
 
