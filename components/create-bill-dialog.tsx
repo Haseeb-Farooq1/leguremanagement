@@ -537,6 +537,22 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
     try {
       setLoading(true)
 
+      // Validate that at least one expense has a type
+      const validExpenses = expenses.filter(item => {
+        const expenseType = item.is_manual ? item.manual_type : item.expense_type
+        return expenseType.trim() !== ""
+      })
+
+      if (validExpenses.length === 0) {
+        toast({
+          title: "Validation Error",
+          description: "Please add at least one expense item.",
+          variant: "destructive",
+        })
+        setLoading(false)
+        return
+      }
+
       const totals = calculateTotals()
 
       // Create the bill
@@ -566,9 +582,17 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         .select()
         .single()
 
-      if (billError) throw billError
+      if (billError) {
+        console.error("Bill creation error:", billError)
+        throw billError
+      }
+
+      if (!billData || !billData.id) {
+        throw new Error("Bill was not created successfully - no data returned")
+      }
 
       // Create expense items
+      console.log("Creating expenses for bill:", billData.id)
       const expenseItems = expenses
         .filter(item => {
           const expenseType = item.is_manual ? item.manual_type : item.expense_type
@@ -603,14 +627,23 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
           }
         })
 
+      console.log("Expense items to create:", expenseItems.length, expenseItems)
+
       if (expenseItems.length > 0) {
         const { error: expenseError } = await supabase
           .from("bill_expenses")
           .insert(expenseItems)
 
-        if (expenseError) throw expenseError
+        if (expenseError) {
+          console.error("Expense creation error:", expenseError)
+          throw expenseError
+        }
+        console.log("Expenses created successfully")
+      } else {
+        console.warn("No expense items to create")
       }
 
+      console.log("Bill created successfully:", billData.id)
       form.reset()
       setExpenses([{ id: "1", expense_type: "", paid_by_party: "", paid_by_us: "", is_manual: false, manual_type: "" }])
       onSuccess()
@@ -619,9 +652,11 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       console.error("Error creating bill:", error)
       
       let errorMessage = "Failed to create bill. Please try again."
+      let errorDetails = ""
       
       if (error && typeof error === 'object' && 'message' in error) {
         errorMessage = (error as any).message || errorMessage
+        errorDetails = (error as any).details || (error as any).hint || ""
       }
       
       // Check for specific database errors
@@ -629,10 +664,21 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         errorMessage = "Bills table doesn't exist. Please run the database migration script first."
       } else if (errorMessage.includes('relation "bill_expenses" does not exist')) {
         errorMessage = "Bill expenses table doesn't exist. Please run the database migration script first."
+      } else if (errorMessage.includes('duplicate key')) {
+        errorMessage = "A bill with this bill number already exists. Please use a different bill number."
+      } else if (errorMessage.includes('violates foreign key constraint')) {
+        errorMessage = "Invalid company selected. Please select a valid company."
+      } else if (errorMessage.includes('null value')) {
+        errorMessage = "Required fields are missing. Please check all required fields are filled."
+      }
+      
+      // Add error details if available
+      if (errorDetails && !errorMessage.includes(errorDetails)) {
+        errorMessage += ` Details: ${errorDetails}`
       }
       
       toast({
-        title: "Error",
+        title: "Error Creating Bill",
         description: errorMessage,
         variant: "destructive",
       })
@@ -643,8 +689,20 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
 
   const totals = calculateTotals()
 
+  const handleOpenChange = (open: boolean) => {
+    // Prevent closing dialog while loading
+    if (loading && !open) {
+      toast({
+        title: "Please wait",
+        description: "Bill is being created. Please wait...",
+      })
+      return
+    }
+    onOpenChange(open)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogOverlay />
       <DialogContent className="!max-w-[90vw] !w-[90vw] max-h-[95vh] overflow-y-auto sm:!max-w-[90vw] md:!max-w-[90vw] lg:!max-w-[90vw] xl:!max-w-[90vw]">
         <DialogHeader>
@@ -1138,7 +1196,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => handleOpenChange(false)}
                 disabled={loading}
                 size="lg"
               >
