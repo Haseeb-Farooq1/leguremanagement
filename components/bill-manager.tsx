@@ -590,7 +590,7 @@ export function BillManager() {
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          {bill.status === 'draft' && (
+                          {isAdmin && bill.status === 'draft' && (
                             <Button 
                               variant="ghost" 
                               size="sm"
