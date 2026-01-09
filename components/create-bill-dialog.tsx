@@ -625,20 +625,22 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       // This MUST complete before we try to create the bill
       console.log("=== CHECKING FOR DUPLICATE BILL NUMBER ===")
       console.log("Bill number to check:", data.bill_no)
+      console.log("City:", data.city)
       
       let existingBill = null
       try {
-        // Check ALL bills with this number (not just non-deleted)
+        // Check bills with this number IN THE SAME CITY (not just non-deleted)
         const { data: allMatchingBills, error: checkError } = await supabase
           .from("bills")
-          .select("id, bill_no, status, created_at")
+          .select("id, bill_no, city, status, created_at")
           .eq("bill_no", data.bill_no)
+          .eq("city", data.city) // Same city is the key!
           
         if (checkError) {
           console.error("Error checking for existing bill:", checkError)
         } else {
-          console.log("Found matching bills:", allMatchingBills)
-          // Filter to find non-deleted bills
+          console.log("Found matching bills in same city:", allMatchingBills)
+          // Filter to find non-deleted bills in the same city
           const activeBills = allMatchingBills?.filter(b => b.status !== 'deleted') || []
           if (activeBills.length > 0) {
             existingBill = activeBills[0]
@@ -649,16 +651,18 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       }
 
       if (existingBill) {
-        console.log("=== DUPLICATE DETECTED - BLOCKING CREATION ===")
+        console.log("=== DUPLICATE DETECTED IN SAME CITY - BLOCKING CREATION ===")
         console.log("Existing bill:", existingBill)
         
         setLoading(false)
+        
+        const cityName = data.city === 'KAR' ? 'Karachi' : 'Lahore'
         
         // Show user-friendly message with WARNING style (not destructive red)
         setTimeout(() => {
           toast({
             title: "Bill Number Already in Use",
-            description: `Bill number "${data.bill_no}" already exists. Please choose a different number.`,
+            description: `Bill number "${data.bill_no}" already exists in ${cityName}. Please choose a different number.`,
             variant: "default", // Use default (not red destructive)
             duration: 8000,
           })
