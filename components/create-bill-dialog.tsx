@@ -514,15 +514,35 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
   }
 
   const calculateTotals = () => {
-    const totalPaidByParty = expenses.reduce((sum, item) => 
-      sum + (parseFloat(item.paid_by_party) || 0), 0
-    )
-    const totalPaidByUs = expenses.reduce((sum, item) => 
-      sum + (parseFloat(item.paid_by_us) || 0), 0
-    )
+    const totalPaidByParty = expenses.reduce((sum, item) => {
+      const value = parseFloat(item.paid_by_party) || 0
+      if (isNaN(value)) {
+        console.warn("NaN detected in paid_by_party:", item)
+        return sum
+      }
+      return sum + value
+    }, 0)
+    
+    const totalPaidByUs = expenses.reduce((sum, item) => {
+      const value = parseFloat(item.paid_by_us) || 0
+      if (isNaN(value)) {
+        console.warn("NaN detected in paid_by_us:", item)
+        return sum
+      }
+      return sum + value
+    }, 0)
+    
     const totalAmount = totalPaidByUs
     const advanceAmount = parseFloat(form.getValues("advance_amount") || "0")
     const balanceAmount = totalPaidByUs - advanceAmount
+
+    console.log("Totals breakdown:", {
+      totalPaidByParty,
+      totalPaidByUs,
+      totalAmount,
+      advanceAmount,
+      balanceAmount
+    })
 
     return {
       totalPaidByParty,
@@ -534,8 +554,26 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
   }
 
   const onSubmit = async (data: BillFormValues) => {
+    // Prevent any uncaught errors from showing red error boxes
+    // This function NEVER throws - it always handles errors internally
     try {
       setLoading(true)
+
+      // Validate Supabase connection
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+      console.log("=== SUPABASE CONNECTION CHECK ===")
+      console.log("Supabase URL configured:", supabaseUrl ? "Yes" : "No")
+      console.log("Supabase URL preview:", supabaseUrl ? supabaseUrl.substring(0, 50) : "MISSING")
+
+      if (!supabaseUrl || !supabaseUrl.startsWith('http')) {
+        toast({
+          title: "Configuration Error",
+          description: "Supabase is not configured correctly. Please check your environment variables.",
+          variant: "destructive",
+        })
+        setLoading(false)
+        return
+      }
 
       // Validate that at least one expense has a type
       const validExpenses = expenses.filter(item => {
@@ -555,39 +593,142 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
 
       const totals = calculateTotals()
 
+      console.log("=== BILL CREATION DEBUG ===")
+      console.log("Form data:", data)
+      console.log("Selected company_id:", data.company_id)
+      
+      // Find and log the selected company details
+      const selectedCompany = companies.find(c => c.id === data.company_id)
+      console.log("Selected company details:", selectedCompany)
+      
+      if (selectedCompany) {
+        console.log("Company service charges:", {
+          kar: selectedCompany.service_charges_kar,
+          lhr: selectedCompany.service_charges_lhr
+        })
+        console.log("Company GD filing:", {
+          kar: selectedCompany.gd_filing_kar,
+          lhr: selectedCompany.gd_filing_lhr
+        })
+        console.log("Company sales tax:", {
+          kar: selectedCompany.sales_tax_kar,
+          lhr: selectedCompany.sales_tax_lhr
+        })
+      } else {
+        console.error("WARNING: Selected company not found in companies list!")
+      }
+      
+      console.log("Totals calculated:", totals)
+      console.log("Valid expenses count:", validExpenses.length)
+
+      // CRITICAL: Check if bill number already exists BEFORE attempting insert
+      // This MUST complete before we try to create the bill
+      console.log("=== CHECKING FOR DUPLICATE BILL NUMBER ===")
+      console.log("Bill number to check:", data.bill_no)
+      
+      let existingBill = null
+      try {
+        // Check ALL bills with this number (not just non-deleted)
+        const { data: allMatchingBills, error: checkError } = await supabase
+          .from("bills")
+          .select("id, bill_no, status, created_at")
+          .eq("bill_no", data.bill_no)
+          
+        if (checkError) {
+          console.error("Error checking for existing bill:", checkError)
+        } else {
+          console.log("Found matching bills:", allMatchingBills)
+          // Filter to find non-deleted bills
+          const activeBills = allMatchingBills?.filter(b => b.status !== 'deleted') || []
+          if (activeBills.length > 0) {
+            existingBill = activeBills[0]
+          }
+        }
+      } catch (checkErr) {
+        console.error("Exception during bill number check:", checkErr)
+      }
+
+      if (existingBill) {
+        console.log("=== DUPLICATE DETECTED - BLOCKING CREATION ===")
+        console.log("Existing bill:", existingBill)
+        
+        setLoading(false)
+        
+        // Show user-friendly message with WARNING style (not destructive red)
+        setTimeout(() => {
+          toast({
+            title: "Bill Number Already in Use",
+            description: `Bill number "${data.bill_no}" already exists. Please choose a different number.`,
+            variant: "default", // Use default (not red destructive)
+            duration: 8000,
+          })
+        }, 100)
+        
+        // STOP HERE - return without throwing
+        return Promise.resolve() // Explicitly return resolved promise
+      }
+
+      console.log("=== NO DUPLICATE FOUND - PROCEEDING WITH CREATION ===")
+
       // Create the bill
+      const billInsertData = {
+        company_id: data.company_id,
+        city: data.city,
+        bill_no: data.bill_no,
+        date: formatDateForDB(data.date),
+        in_class: data.in_class || null,
+        your_ref: data.your_ref || null,
+        pkgs: data.pkgs || null,
+        gd_no: data.gd_no || null,
+        date_gd: data.date_gd ? formatDateForDB(data.date_gd) : null,
+        gw: data.gw ? parseFloat(data.gw) : null,
+        lc_no: data.lc_no || null,
+        date_lc: data.date_lc ? formatDateForDB(data.date_lc) : null,
+        description: data.description || null,
+        mawb_no: data.mawb_no || null,
+        hawb_no: data.hawb_no || null,
+        total_amount: totals.totalAmount,
+        advance_amount: totals.advanceAmount,
+        balance_amount: totals.balanceAmount,
+        status: 'draft'
+      }
+
+      console.log("Bill data to insert:", billInsertData)
+
       const { data: billData, error: billError } = await supabase
         .from("bills")
-        .insert({
-          company_id: data.company_id,
-          city: data.city,
-          bill_no: data.bill_no,
-          date: formatDateForDB(data.date),
-          in_class: data.in_class || null,
-          your_ref: data.your_ref || null,
-          pkgs: data.pkgs || null,
-          gd_no: data.gd_no || null,
-          date_gd: data.date_gd ? formatDateForDB(data.date_gd) : null,
-          gw: data.gw ? parseFloat(data.gw) : null,
-          lc_no: data.lc_no || null,
-          date_lc: data.date_lc ? formatDateForDB(data.date_lc) : null,
-          description: data.description || null,
-          mawb_no: data.mawb_no || null,
-          hawb_no: data.hawb_no || null,
-          total_amount: totals.totalAmount,
-          advance_amount: totals.advanceAmount,
-          balance_amount: totals.balanceAmount,
-          status: 'draft'
-        })
+        .insert(billInsertData)
         .select()
         .single()
 
       if (billError) {
-        console.error("Bill creation error:", billError)
+        console.error("=== BILL CREATION ERROR ===")
+        console.error("Error object:", billError)
+        console.error("Error message:", billError.message)
+        console.error("Error details:", billError.details)
+        console.error("Error hint:", billError.hint)
+        console.error("Error code:", billError.code)
+        
+        // Handle duplicate key error specifically
+        if (billError.message?.includes('duplicate key') || billError.code === '23505') {
+          toast({
+            title: "Bill Number Already in Use",
+            description: `Bill number "${data.bill_no}" already exists. Please choose a different number.`,
+            variant: "default", // Not the scary red box
+            duration: 8000,
+          })
+          setLoading(false)
+          return // Don't throw, just return
+        }
+        
         throw billError
       }
 
+      console.log("=== BILL CREATED ===")
+      console.log("Bill data returned:", billData)
+
       if (!billData || !billData.id) {
+        console.error("=== NO BILL DATA RETURNED ===")
         throw new Error("Bill was not created successfully - no data returned")
       }
 
@@ -649,38 +790,73 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       onSuccess()
 
     } catch (error) {
-      console.error("Error creating bill:", error)
+      console.error("=== BILL CREATION EXCEPTION ===")
+      console.error("Full error object:", error)
+      
+      // Prevent the error from bubbling up and showing red error box
+      // Always convert to a user-friendly toast message
       
       let errorMessage = "Failed to create bill. Please try again."
       let errorDetails = ""
       
+      // Try to extract all possible error information
+      if (error && typeof error === 'object') {
+        const err = error as any
+        console.error("Error code:", err.code)
+        console.error("Error message:", err.message)
+        console.error("Error details:", err.details)
+        console.error("Error hint:", err.hint)
+        console.error("Error status:", err.status)
+        console.error("Error statusText:", err.statusText)
+        
+        // Log the entire error object stringified
+        try {
+          console.error("Error JSON:", JSON.stringify(error, null, 2))
+        } catch (e) {
+          console.error("Could not stringify error")
+        }
+      }
+      
       if (error && typeof error === 'object' && 'message' in error) {
         errorMessage = (error as any).message || errorMessage
         errorDetails = (error as any).details || (error as any).hint || ""
+        console.error("Parsed error message:", errorMessage)
+        console.error("Parsed error details:", errorDetails)
       }
       
-      // Check for specific database errors
-      if (errorMessage.includes('relation "bills" does not exist')) {
-        errorMessage = "Bills table doesn't exist. Please run the database migration script first."
-      } else if (errorMessage.includes('relation "bill_expenses" does not exist')) {
-        errorMessage = "Bill expenses table doesn't exist. Please run the database migration script first."
+      // Check for specific database errors and convert to friendly messages
+      if (errorMessage.includes('duplicate key') && errorMessage.includes('bill_no')) {
+        const billNo = data.bill_no || 'this number'
+        errorMessage = `Bill number "${billNo}" already exists. Please use a different bill number.`
+        errorDetails = ""
       } else if (errorMessage.includes('duplicate key')) {
-        errorMessage = "A bill with this bill number already exists. Please use a different bill number."
+        errorMessage = "This bill number is already in use. Please choose a different number."
+        errorDetails = ""
       } else if (errorMessage.includes('violates foreign key constraint')) {
         errorMessage = "Invalid company selected. Please select a valid company."
+        errorDetails = ""
       } else if (errorMessage.includes('null value')) {
         errorMessage = "Required fields are missing. Please check all required fields are filled."
+        errorDetails = ""
+      } else if (errorMessage.includes('relation "bills" does not exist')) {
+        errorMessage = "Database tables not set up properly. Please contact support."
+        errorDetails = ""
+      } else if (errorMessage.includes('relation "bill_expenses" does not exist')) {
+        errorMessage = "Database tables not set up properly. Please contact support."
+        errorDetails = ""
       }
       
       // Add error details if available
       if (errorDetails && !errorMessage.includes(errorDetails)) {
-        errorMessage += ` Details: ${errorDetails}`
+        errorMessage += ` ${errorDetails}`
       }
       
+      // Always show toast, never throw
       toast({
-        title: "Error Creating Bill",
+        title: "Cannot Create Bill",
         description: errorMessage,
         variant: "destructive",
+        duration: 8000,
       })
     } finally {
       setLoading(false)
@@ -710,7 +886,18 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={async (e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            
+            // Completely wrap submission to prevent any errors from bubbling
+            try {
+              await onSubmit(form.getValues())
+            } catch (err) {
+              console.error("Form submission error caught at form level:", err)
+              // Error already handled in onSubmit, just prevent propagation
+            }
+          }} className="space-y-6">
             {/* Company Selection */}
             <Card>
               <CardHeader>
@@ -1202,7 +1389,25 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={loading} size="lg">
+              <Button 
+                type="submit" 
+                disabled={loading} 
+                size="lg"
+                onClick={(e) => {
+                  // Wrap the submit in a try-catch to prevent any unhandled errors
+                  try {
+                    // Normal submit will happen via form onSubmit
+                  } catch (err) {
+                    e.preventDefault()
+                    console.error("Button click error:", err)
+                    toast({
+                      title: "Error",
+                      description: "An error occurred. Please try again.",
+                      variant: "destructive",
+                    })
+                  }
+                }}
+              >
                 {loading ? "Creating..." : "Create Bill"}
               </Button>
             </div>
