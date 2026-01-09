@@ -147,6 +147,29 @@ export function BillManager() {
       fetchCompanies()
     }
     fetchBills()
+
+    // Set up real-time subscription to listen for bill changes
+    const billsSubscription = supabase
+      .channel('bills-channel')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'bills'
+        },
+        (payload) => {
+          console.log('Bill change detected:', payload)
+          // Refetch bills when any change occurs
+          fetchBills()
+        }
+      )
+      .subscribe()
+
+    // Cleanup subscription on unmount
+    return () => {
+      supabase.removeChannel(billsSubscription)
+    }
   }, [])
 
   // Filter bills globally by bill search query
@@ -376,26 +399,29 @@ export function BillManager() {
   }
 
   const getStatusBadge = (status: string) => {
-    const variants = {
-      draft: "secondary",
-      sent: "default",
-      paid: "default",
-      cancelled: "destructive",
-    } as const
+    // Map database statuses to 3 simple display statuses
+    let displayStatus = "Pending Review"
+    let variant: "secondary" | "default" | "destructive" = "secondary"
+    let colorClass = "bg-yellow-100 text-yellow-800"
 
-    const colors = {
-      draft: "bg-gray-100 text-gray-800",
-      sent: "bg-blue-100 text-blue-800",
-      paid: "bg-green-100 text-green-800",
-      cancelled: "bg-red-100 text-red-800",
+    if (status === "sent" || status === "paid") {
+      displayStatus = "Approved"
+      variant = "default"
+      colorClass = "bg-green-100 text-green-800"
+    } else if (status === "cancelled" || status === "deleted") {
+      displayStatus = "Not Approved"
+      variant = "destructive"
+      colorClass = "bg-red-100 text-red-800"
+    } else {
+      // draft or pending_review
+      displayStatus = "Pending Review"
+      variant = "secondary"
+      colorClass = "bg-yellow-100 text-yellow-800"
     }
 
     return (
-      <Badge 
-        variant={variants[status as keyof typeof variants] || "secondary"}
-        className={colors[status as keyof typeof colors]}
-      >
-        {status.charAt(0).toUpperCase() + status.slice(1)}
+      <Badge variant={variant} className={colorClass}>
+        {displayStatus}
       </Badge>
     )
   }
