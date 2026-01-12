@@ -33,6 +33,7 @@ interface Bill {
   city: string | null
   bill_no: string
   date: string
+  sro: string | null
   in_class: string | null
   your_ref: string | null
   pkgs: number | null
