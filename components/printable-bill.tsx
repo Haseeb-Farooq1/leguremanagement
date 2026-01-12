@@ -193,7 +193,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
             <tbody>
               <tr>
                 <td className="font-bold bg-gray" style={{ width: '15%' }}>SRO</td>
-                <td style={{ width: '15%' }}>EFS</td>
+                <td style={{ width: '15%' }}>{bill.sro || 'EFS'}</td>
                 <td className="font-bold bg-gray" style={{ width: '15%' }}>BILL NO:</td>
                 <td style={{ width: '20%' }}>{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
                 <td className="font-bold bg-gray" style={{ width: '15%' }}>DATE</td>

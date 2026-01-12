@@ -45,6 +45,7 @@ const billSchema = z.object({
   date: z.date({
     required_error: "Bill date is required",
   }),
+  sro: z.string().optional(),
   in_class: z.string().optional(),
   your_ref: z.string().optional(),
   pkgs: z.string().optional(),
@@ -184,6 +185,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
         city: "KAR",
         bill_no: "",
         date: new Date(),
+        sro: "",
         in_class: "",
         your_ref: "",
         pkgs: "",
@@ -256,6 +258,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
         city: billData.city || "KAR",
         bill_no: billData.bill_no,
         date: new Date(billData.date + 'T00:00:00'),
+        sro: billData.sro || "",
         in_class: billData.in_class || "",
         your_ref: billData.your_ref || "",
         pkgs: billData.pkgs?.toString() || "",
@@ -554,6 +557,7 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
           city: data.city,
           bill_no: data.bill_no,
           date: formatDateForDB(data.date),
+          sro: data.sro || null,
           in_class: data.in_class || null,
           your_ref: data.your_ref || null,
           pkgs: data.pkgs || null,
@@ -796,6 +800,20 @@ export function EditBillDialog({ billId, open, onOpenChange, onSuccess }: EditBi
                           />
                         </PopoverContent>
                       </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="sro"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>SRO</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}

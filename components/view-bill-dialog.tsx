@@ -256,7 +256,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
             <tbody>
               <tr>
                 <td className="border border-black p-2 font-bold bg-gray-100 w-1/6">SRO</td>
-                <td className="border border-black p-2 w-1/6">EFS</td>
+                <td className="border border-black p-2 w-1/6">{bill.sro || 'EFS'}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100 w-1/6">BILL NO:</td>
                 <td className="border border-black p-2 w-1/6">{(bill.city === 'KAR' || bill.city === null) ? 'KHI' : 'LHR'}-{bill.bill_no}</td>
                 <td className="border border-black p-2 font-bold bg-gray-100 w-1/6">DATE</td>

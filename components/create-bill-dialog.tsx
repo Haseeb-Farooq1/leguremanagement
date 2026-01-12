@@ -46,6 +46,7 @@ const billSchema = z.object({
   date: z.date({
     required_error: "Bill date is required",
   }),
+  sro: z.string().optional(),
   in_class: z.string().optional(),
   your_ref: z.string().optional(),
   pkgs: z.string().optional(),
@@ -131,6 +132,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
       city: "KAR",
       bill_no: "",
       date: new Date(),
+      sro: "",
       in_class: "",
       your_ref: "",
       pkgs: "",
@@ -153,6 +155,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         city: "KAR",
         bill_no: "",
         date: new Date(),
+        sro: "",
         in_class: "",
         your_ref: "",
         pkgs: "",
@@ -680,6 +683,7 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
         city: data.city,
         bill_no: data.bill_no,
         date: formatDateForDB(data.date),
+        sro: data.sro || null,
         in_class: data.in_class || null,
         your_ref: data.your_ref || null,
         pkgs: data.pkgs || null,
@@ -1021,6 +1025,20 @@ export function CreateBillDialog({ open, onOpenChange, onSuccess }: CreateBillDi
                           />
                         </PopoverContent>
                       </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="sro"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>SRO</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
