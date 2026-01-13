@@ -50,6 +50,7 @@ export function AddTransactionDialog({ company, onSuccess }: AddTransactionDialo
     receipt_amount: "",
     payment_amount: "",
     transaction_type: "", // "receipt" or "payment" to help users
+    your_ref: "",
   })
   const { toast } = useToast()
   const supabase = createClient()
@@ -62,6 +63,7 @@ export function AddTransactionDialog({ company, onSuccess }: AddTransactionDialo
       receipt_amount: "",
       payment_amount: "",
       transaction_type: "",
+      your_ref: "",
     })
   }
 
@@ -137,6 +139,7 @@ export function AddTransactionDialog({ company, onSuccess }: AddTransactionDialo
         description: formData.description.trim(),
         receipt_amount: receiptAmount,
         payment_amount: paymentAmount,
+        your_ref: formData.your_ref.trim() || null,
         created_at: new Date().toISOString(),
       }
 
@@ -291,6 +294,18 @@ export function AddTransactionDialog({ company, onSuccess }: AddTransactionDialo
                 required
                 disabled={loading}
                 rows={3}
+              />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="your_ref">Your Reference</Label>
+              <Input
+                id="your_ref"
+                type="text"
+                value={formData.your_ref}
+                onChange={(e) => setFormData({ ...formData, your_ref: e.target.value })}
+                placeholder="Enter reference (optional)"
+                disabled={loading}
               />
             </div>
 

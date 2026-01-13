@@ -24,6 +24,7 @@ interface Transaction {
   description: string
   receipt_amount: number
   payment_amount: number
+  your_ref: string | null
 }
 
 interface TransactionWithBalance extends Transaction {
@@ -122,7 +123,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
     try {
       const { data, error } = await supabase
         .from("transactions")
-        .select("id, serial_number, transaction_date, description, receipt_amount, payment_amount")
+        .select("id, serial_number, transaction_date, description, receipt_amount, payment_amount, your_ref")
         .eq("company_id", company.id)
         .order("serial_number")
 
@@ -214,6 +215,12 @@ export function TransactionTable({ company }: TransactionTableProps) {
     <>
       <style jsx global>{`
         @media print {
+          /* Force portrait orientation */
+          @page {
+            size: portrait;
+            margin: 10mm 8mm;
+          }
+          
           /* Hide everything by default */
           body * {
             visibility: hidden;
@@ -231,11 +238,12 @@ export function TransactionTable({ company }: TransactionTableProps) {
             left: 0 !important;
             top: 0 !important;
             width: 100% !important;
+            max-width: 100% !important;
             background: white !important;
             border: none !important;
             box-shadow: none !important;
             margin: 0 !important;
-            padding: 10mm 15mm !important;
+            padding: 0 !important;
           }
           
           /* Hide no-print elements even within print area */
@@ -251,9 +259,114 @@ export function TransactionTable({ company }: TransactionTableProps) {
             padding: 0;
           }
 
-          /* Compact spacing for print */
+          /* Compact header styling */
+          .print-area h1,
+          .print-area h2,
+          .print-area h3 {
+            margin: 0 0 4px 0 !important;
+            padding: 0 !important;
+          }
+
+          /* Compact card styling */
+          .print-area .border-primary {
+            border: 1px solid #333 !important;
+            margin-bottom: 8px !important;
+            padding: 6px !important;
+          }
+
+          /* Summary section - more compact */
+          .print-area .grid {
+            display: grid !important;
+            grid-template-columns: repeat(3, 1fr) !important;
+            gap: 4px !important;
+            margin: 4px 0 !important;
+          }
+
+          .print-area .grid > div {
+            padding: 4px !important;
+            font-size: 9px !important;
+            border: 1px solid #ddd !important;
+          }
+
+          .print-area .grid > div > div:first-child {
+            font-size: 8px !important;
+            margin-bottom: 2px !important;
+          }
+
+          .print-area .grid > div > div:last-child {
+            font-size: 11px !important;
+            font-weight: bold !important;
+          }
+
+          /* Table styling for portrait - very compact */
+          .print-area table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            font-size: 7px !important;
+            margin-top: 6px !important;
+            table-layout: fixed !important;
+          }
+
+          .print-area table th,
+          .print-area table td {
+            border: 1px solid #333 !important;
+            padding: 2px 1px !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
+          }
+
+          .print-area table th {
+            background-color: #f0f0f0 !important;
+            font-weight: bold !important;
+            font-size: 7px !important;
+          }
+
+          /* Column widths optimized for portrait */
+          .print-area table th:nth-child(1),
+          .print-area table td:nth-child(1) { width: 4% !important; } /* S.NO */
+          .print-area table th:nth-child(2),
+          .print-area table td:nth-child(2) { width: 8% !important; } /* DATE */
+          .print-area table th:nth-child(3),
+          .print-area table td:nth-child(3) { width: 6% !important; } /* TYPE */
+          .print-area table th:nth-child(4),
+          .print-area table td:nth-child(4) { width: 8% !important; } /* BILL NO */
+          .print-area table th:nth-child(5),
+          .print-area table td:nth-child(5) { width: 10% !important; } /* YOUR REF */
+          .print-area table th:nth-child(6),
+          .print-area table td:nth-child(6) { width: 24% !important; } /* DESCRIPTION */
+          .print-area table th:nth-child(7),
+          .print-area table td:nth-child(7) { width: 13% !important; } /* BILL AMOUNT */
+          .print-area table th:nth-child(8),
+          .print-area table td:nth-child(8) { width: 13% !important; } /* PAYMENTS */
+          .print-area table th:nth-child(9),
+          .print-area table td:nth-child(9) { width: 13% !important; } /* BALANCE */
+
+          /* Hide actions column */
+          .print-area table th:nth-child(10),
+          .print-area table td:nth-child(10) {
+            display: none !important;
+          }
+
+          /* Company header styling */
+          .print-area .text-xl {
+            font-size: 14px !important;
+          }
+
+          .print-area .text-sm {
+            font-size: 8px !important;
+          }
+
+          /* Compact spacing */
           .space-y-3 > * + * {
-            margin-top: 0.5rem !important;
+            margin-top: 4px !important;
+          }
+
+          /* Badge styling */
+          .print-area .badge,
+          .print-area [class*="badge"] {
+            font-size: 6px !important;
+            padding: 1px 2px !important;
           }
         }
         @media screen {
@@ -342,6 +455,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
                     <TableHead className="w-32 font-semibold">DATE</TableHead>
                     <TableHead className="w-20 font-semibold">TYPE</TableHead>
                     <TableHead className="w-28 font-semibold">BILL NUMBER</TableHead>
+                    <TableHead className="w-32 font-semibold">YOUR REF</TableHead>
                     <TableHead className="font-semibold">DESCRIPTION</TableHead>
                     <TableHead className="w-32 text-right font-semibold">BILL AMOUNT</TableHead>
                     <TableHead className="w-32 text-right font-semibold">PAYMENTS RECEIVED</TableHead>
@@ -374,6 +488,9 @@ export function TransactionTable({ company }: TransactionTableProps) {
                         ) : (
                           <span className="text-muted-foreground">-</span>
                         )}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {transaction.your_ref || '-'}
                       </TableCell>
                       <TableCell className="font-medium">{getCleanDescription(transaction.description)}</TableCell>
                       <TableCell className="text-right font-mono">

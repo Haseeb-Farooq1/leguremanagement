@@ -34,6 +34,7 @@ interface Transaction {
   receipt_amount: number
   payment_amount: number
   balance: number
+  your_ref: string | null
 }
 
 interface EditTransactionDialogProps {
@@ -51,6 +52,7 @@ export function EditTransactionDialog({ transaction, company, onSuccess, onClose
     description: "",
     receipt_amount: "",
     payment_amount: "",
+    your_ref: "",
   })
   const { toast } = useToast()
   const supabase = createClient()
@@ -62,6 +64,7 @@ export function EditTransactionDialog({ transaction, company, onSuccess, onClose
       description: transaction.description,
       receipt_amount: transaction.receipt_amount.toString(),
       payment_amount: transaction.payment_amount.toString(),
+      your_ref: transaction.your_ref || "",
     })
   }, [transaction])
 
@@ -100,6 +103,7 @@ export function EditTransactionDialog({ transaction, company, onSuccess, onClose
           description: formData.description.trim(),
           receipt_amount: receiptAmount,
           payment_amount: paymentAmount,
+          your_ref: formData.your_ref.trim() || null,
         })
         .eq("id", transaction.id)
 
@@ -182,6 +186,16 @@ export function EditTransactionDialog({ transaction, company, onSuccess, onClose
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Enter transaction description"
                 required
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="your_ref">Your Reference</Label>
+              <Input
+                id="your_ref"
+                type="text"
+                value={formData.your_ref}
+                onChange={(e) => setFormData({ ...formData, your_ref: e.target.value })}
+                placeholder="Enter reference (optional)"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">

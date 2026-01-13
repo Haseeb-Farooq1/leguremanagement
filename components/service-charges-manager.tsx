@@ -1,10 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Building2, MapPin } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { Building2, MapPin, Search } from "lucide-react"
 import { EditServiceChargesDialog } from "./edit-service-charges-dialog"
 import { GlobalSalesTaxDialog } from "./global-sales-tax-dialog"
 import { GlobalGdFilingDialog } from "./global-gd-filing-dialog"
@@ -26,6 +27,7 @@ interface Company {
 export function ServiceChargesManager() {
   const [companies, setCompanies] = useState<Company[]>([])
   const [loading, setLoading] = useState(true)
+  const [searchQuery, setSearchQuery] = useState("")
   const [supabase] = useState(() => createClient())
 
   const fetchCompanies = async () => {
@@ -56,6 +58,17 @@ export function ServiceChargesManager() {
   const handleServiceChargesUpdate = () => {
     fetchCompanies() // Refresh the list after update
   }
+
+  // Filter companies based on search query
+  const filteredCompanies = useMemo(() => {
+    if (!searchQuery.trim()) return companies
+    
+    const query = searchQuery.toLowerCase()
+    return companies.filter((company) =>
+      company.name.toLowerCase().includes(query) ||
+      company.location?.toLowerCase().includes(query)
+    )
+  }, [companies, searchQuery])
 
   if (loading) {
     return (
@@ -93,8 +106,21 @@ export function ServiceChargesManager() {
         </div>
       </div>
 
+      {/* Search Input */}
+      {companies.length > 0 && (
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search companies by name or location..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {companies.map((company) => (
+        {filteredCompanies.map((company) => (
           <Card key={company.id} className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between">
@@ -172,6 +198,18 @@ export function ServiceChargesManager() {
           </Card>
         ))}
       </div>
+
+      {filteredCompanies.length === 0 && companies.length > 0 && (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <Search className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold mb-2">No Companies Found</h3>
+            <p className="text-muted-foreground text-center">
+              No companies match your search "{searchQuery}"
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {companies.length === 0 && (
         <Card>

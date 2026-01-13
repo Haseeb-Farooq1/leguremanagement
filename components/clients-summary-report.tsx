@@ -71,17 +71,33 @@ export function ClientsSummaryReport() {
           continue
         }
 
-        // Also fetch bills that are in the ledger (status = 'sent') for location context
-        const { data: billsData, error: billsError } = await supabase
-          .from("bills")
-          .select("bill_no, total_amount, balance_amount, date, city")
-          .eq("company_id", company.id)
-          .eq("status", "sent") // Only include bills that are in the ledger
-          .order("date", { ascending: false })
+        // Try to fetch the most recent bill for location context (keep this non-blocking)
+        let mostRecentBillLocation: string | null = null
+        try {
+          const { data: billsData, error: billsError } = await supabase
+            .from("bills")
+            .select("city, date")
+            .eq("company_id", company.id)
+            // We avoid filtering by status to reduce chances of RLS/policy mismatches
+            .order("date", { ascending: false })
+            .limit(1)
 
-        if (billsError) {
-          console.error("Error fetching bills for company:", company.id, billsError)
-          continue
+          if (!billsError && billsData && billsData.length > 0) {
+            mostRecentBillLocation = billsData[0].city
+          } else if (billsError) {
+            // Downgrade to a warn and keep processing this company
+            if (process.env.NODE_ENV === "development") {
+              console.warn("Bills lookup skipped for company:", company.id, {
+                message: (billsError as any)?.message,
+                code: (billsError as any)?.code,
+              })
+            }
+          }
+        } catch (e) {
+          // Fully non-blocking – carry on without bill location
+          if (process.env.NODE_ENV === "development") {
+            console.warn("Bills lookup threw for company:", company.id, e)
+          }
         }
 
         // Calculate totals from actual ledger transactions
@@ -98,8 +114,10 @@ export function ClientsSummaryReport() {
         const lastBillTransaction = billTransactions.length > 0 ? billTransactions[0] : null
         const lastBillDate = lastBillTransaction ? lastBillTransaction.transaction_date : null
 
-        // Get the most recent bill's city from bills table for location context
-        const mostRecentBillLocation = billsData && billsData.length > 0 ? billsData[0].city : null
+        // mostRecentBillLocation was derived above; if still null, fall back to company.location
+        if (!mostRecentBillLocation) {
+          mostRecentBillLocation = company.location
+        }
 
         // Calculate actual payments received (transactions with payment_amount where company owes us)
         // In the ledger, when a company pays us, it reduces their balance

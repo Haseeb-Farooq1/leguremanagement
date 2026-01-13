@@ -29,6 +29,7 @@ interface PendingBill {
   description: string | null
   status: string
   action_type: 'new' | 'updated'
+  your_ref: string | null
 }
 
 interface PendingAdvance {
@@ -76,6 +77,7 @@ export default function HomePage() {
           date,
           description,
           status,
+          your_ref,
           company:companies(name)
         `)
         .eq("status", "draft")
@@ -115,7 +117,8 @@ export default function HomePage() {
             date: bill.date,
             description: bill.description,
             status: bill.status,
-            action_type: 'new'
+            action_type: 'new',
+            your_ref: bill.your_ref
           })
         }
       }
@@ -144,6 +147,7 @@ export default function HomePage() {
           date,
           description,
           status,
+          your_ref,
           company:companies(name)
         `)
         .eq("status", "pending_review")
@@ -183,7 +187,8 @@ export default function HomePage() {
           date: bill.date,
           description: bill.description,
           status: bill.status,
-          action_type: actionType
+          action_type: actionType,
+          your_ref: bill.your_ref
         })
       }
 
@@ -366,6 +371,7 @@ export default function HomePage() {
           description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
           receipt_amount: bill.total_amount,
           payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+          your_ref: bill.your_ref || null,
         }
 
         // Only add balance if it exists in the schema
@@ -508,6 +514,7 @@ export default function HomePage() {
           description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
           receipt_amount: bill.total_amount,
           payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+          your_ref: bill.your_ref || null,
         })
         .eq("id", existingTransaction.id)
 
@@ -542,6 +549,7 @@ export default function HomePage() {
         description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
         receipt_amount: bill.total_amount,
         payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+        your_ref: bill.your_ref || null,
       }
 
       const { error: insertError } = await supabase
@@ -632,6 +640,7 @@ export default function HomePage() {
         description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
         receipt_amount: bill.total_amount,
         payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+        your_ref: bill.your_ref || null,
       }
 
       // Try to insert transaction
