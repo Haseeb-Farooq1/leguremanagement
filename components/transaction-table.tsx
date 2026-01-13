@@ -6,6 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Edit, Trash2, Building2, MapPin, Printer } from "lucide-react"
 import { AddTransactionDialog } from "./add-transaction-dialog"
 import { EditTransactionDialog } from "./edit-transaction-dialog"
@@ -25,6 +28,7 @@ interface Transaction {
   receipt_amount: number
   payment_amount: number
   your_ref: string | null
+  checked: boolean
 }
 
 interface TransactionWithBalance extends Transaction {
@@ -39,6 +43,8 @@ export function TransactionTable({ company }: TransactionTableProps) {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [loading, setLoading] = useState(true)
   const [editingTransaction, setEditingTransaction] = useState<TransactionWithBalance | null>(null)
+  const [fromDate, setFromDate] = useState<string>("")
+  const [toDate, setToDate] = useState<string>("")
   const { toast } = useToast()
   const supabase = createClient()
 
@@ -105,10 +111,43 @@ export function TransactionTable({ company }: TransactionTableProps) {
     })
   }, [transactions])
 
-  // Calculate summary totals
-  const summary = useMemo(() => {
-    const totalReceipts = transactions.reduce((sum, t) => sum + (t.receipt_amount || 0), 0)
-    const totalPayments = transactions.reduce((sum, t) => sum + (t.payment_amount || 0), 0)
+  // Filter transactions by date range
+  const filteredTransactions = useMemo(() => {
+    let filtered = transactionsWithBalance
+    
+    // Apply date filter
+    if (fromDate || toDate) {
+      filtered = filtered.filter(transaction => {
+        const transactionDate = new Date(transaction.transaction_date)
+        
+        if (fromDate && toDate) {
+          const from = new Date(fromDate)
+          const to = new Date(toDate)
+          return transactionDate >= from && transactionDate <= to
+        } else if (fromDate) {
+          const from = new Date(fromDate)
+          return transactionDate >= from
+        } else if (toDate) {
+          const to = new Date(toDate)
+          return transactionDate <= to
+        }
+        
+        return true
+      })
+    }
+    
+    return filtered
+  }, [transactionsWithBalance, fromDate, toDate])
+  
+  // Separate filtered transactions for printing (exclude checked)
+  const printableTransactions = useMemo(() => {
+    return filteredTransactions.filter(t => !t.checked)
+  }, [filteredTransactions])
+  
+  // Calculate summary for printable transactions
+  const printableSummary = useMemo(() => {
+    const totalReceipts = printableTransactions.reduce((sum, t) => sum + (t.receipt_amount || 0), 0)
+    const totalPayments = printableTransactions.reduce((sum, t) => sum + (t.payment_amount || 0), 0)
     const finalBalance = totalReceipts - totalPayments
     
     return {
@@ -116,14 +155,27 @@ export function TransactionTable({ company }: TransactionTableProps) {
       totalPayments,
       finalBalance
     }
-  }, [transactions])
+  }, [printableTransactions])
+
+  // Calculate summary totals based on filtered transactions
+  const summary = useMemo(() => {
+    const totalReceipts = filteredTransactions.reduce((sum, t) => sum + (t.receipt_amount || 0), 0)
+    const totalPayments = filteredTransactions.reduce((sum, t) => sum + (t.payment_amount || 0), 0)
+    const finalBalance = totalReceipts - totalPayments
+    
+    return {
+      totalReceipts,
+      totalPayments,
+      finalBalance
+    }
+  }, [filteredTransactions])
 
   const fetchTransactions = async () => {
     setLoading(true)
     try {
       const { data, error } = await supabase
         .from("transactions")
-        .select("id, serial_number, transaction_date, description, receipt_amount, payment_amount, your_ref")
+        .select("id, serial_number, transaction_date, description, receipt_amount, payment_amount, your_ref, checked")
         .eq("company_id", company.id)
         .order("serial_number")
 
@@ -178,6 +230,33 @@ export function TransactionTable({ company }: TransactionTableProps) {
     }
   }
 
+  const handleToggleChecked = async (transactionId: string, currentChecked: boolean) => {
+    try {
+      const { error } = await supabase
+        .from("transactions")
+        .update({ checked: !currentChecked })
+        .eq("id", transactionId)
+
+      if (error) {
+        toast({
+          title: "Error",
+          description: "Failed to update transaction",
+          variant: "destructive",
+        })
+        return
+      }
+
+      fetchTransactions()
+    } catch (error) {
+      console.error("Error updating transaction:", error)
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred",
+        variant: "destructive",
+      })
+    }
+  }
+
   const handlePrint = () => {
     window.print()
   }
@@ -214,11 +293,34 @@ export function TransactionTable({ company }: TransactionTableProps) {
   return (
     <>
       <style jsx global>{`
+        /* Hide scrollbar */
+        .hide-scrollbar {
+          scrollbar-width: none;
+          -ms-overflow-style: none;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+          display: none;
+        }
+        
+        /* Checked transaction styling */
+        .transaction-row-checked {
+          background-color: #e8e8e8 !important;
+        }
+        
+        .transaction-row-checked:hover {
+          background-color: #d8d8d8 !important;
+        }
+        
         @media print {
+          /* Hide checked transactions in print */
+          .transaction-row-checked {
+            display: none !important;
+          }
+          
           /* Force portrait orientation */
           @page {
             size: portrait;
-            margin: 10mm 8mm;
+            margin: 12mm 18mm;
           }
           
           /* Hide everything by default */
@@ -322,29 +424,30 @@ export function TransactionTable({ company }: TransactionTableProps) {
             font-size: 7px !important;
           }
 
-          /* Column widths optimized for portrait */
-          .print-area table th:nth-child(1),
-          .print-area table td:nth-child(1) { width: 4% !important; } /* S.NO */
+          /* Column widths optimized for portrait - checkbox column is hidden via no-print */
           .print-area table th:nth-child(2),
-          .print-area table td:nth-child(2) { width: 8% !important; } /* DATE */
+          .print-area table td:nth-child(2) { width: 4% !important; } /* S.NO */
           .print-area table th:nth-child(3),
-          .print-area table td:nth-child(3) { width: 6% !important; } /* TYPE */
+          .print-area table td:nth-child(3) { width: 8% !important; } /* DATE */
           .print-area table th:nth-child(4),
-          .print-area table td:nth-child(4) { width: 8% !important; } /* BILL NO */
+          .print-area table td:nth-child(4) { width: 6% !important; } /* TYPE */
           .print-area table th:nth-child(5),
-          .print-area table td:nth-child(5) { width: 10% !important; } /* YOUR REF */
+          .print-area table td:nth-child(5) { width: 8% !important; } /* BILL NO */
           .print-area table th:nth-child(6),
-          .print-area table td:nth-child(6) { width: 24% !important; } /* DESCRIPTION */
+          .print-area table td:nth-child(6) { width: 10% !important; } /* YOUR REF */
           .print-area table th:nth-child(7),
-          .print-area table td:nth-child(7) { width: 13% !important; } /* BILL AMOUNT */
+          .print-area table th:nth-child(7),
+          .print-area table td:nth-child(7) { width: 24% !important; } /* DESCRIPTION */
           .print-area table th:nth-child(8),
-          .print-area table td:nth-child(8) { width: 13% !important; } /* PAYMENTS */
+          .print-area table td:nth-child(8) { width: 13% !important; } /* BILL AMOUNT */
           .print-area table th:nth-child(9),
-          .print-area table td:nth-child(9) { width: 13% !important; } /* BALANCE */
+          .print-area table td:nth-child(9) { width: 13% !important; } /* PAYMENTS */
+          .print-area table th:nth-child(10),
+          .print-area table td:nth-child(10) { width: 13% !important; } /* BALANCE */
 
           /* Hide actions column */
-          .print-area table th:nth-child(10),
-          .print-area table td:nth-child(10) {
+          .print-area table th:nth-child(11),
+          .print-area table td:nth-child(11) {
             display: none !important;
           }
 
@@ -367,6 +470,11 @@ export function TransactionTable({ company }: TransactionTableProps) {
           .print-area [class*="badge"] {
             font-size: 6px !important;
             padding: 1px 2px !important;
+          }
+          
+          /* Show print-only elements */
+          .print-only {
+            display: block !important;
           }
         }
         @media screen {
@@ -406,14 +514,66 @@ export function TransactionTable({ company }: TransactionTableProps) {
         </CardHeader>
       </Card>
 
+      {/* Date Range Filter */}
+      {transactions.length > 0 && (
+        <Card className="no-print">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Filter by Date Range</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-2">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Label htmlFor="from-date" className="text-sm whitespace-nowrap">From:</Label>
+                <Input
+                  id="from-date"
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="w-40"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="to-date" className="text-sm whitespace-nowrap">To:</Label>
+                <Input
+                  id="to-date"
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="w-40"
+                />
+              </div>
+              {(fromDate || toDate) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setFromDate("")
+                    setToDate("")
+                  }}
+                >
+                  Clear Filter
+                </Button>
+              )}
+              <div className="text-sm text-muted-foreground ml-auto">
+                Showing {filteredTransactions.length} of {transactions.length} transactions
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Summary Card */}
       {transactions.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Summary</CardTitle>
+            <CardTitle className="text-base">Summary {(fromDate || toDate) && '(Filtered)'}</CardTitle>
           </CardHeader>
           <CardContent className="pt-2">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {/* Screen view - show filtered summary */}
+            <div className="mb-2">
+              <div className="text-sm font-semibold text-yellow-700 bg-yellow-100 px-3 py-1 rounded inline-block mb-2">Till Date</div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 no-print">
               <div className="text-center p-2 bg-green-50 rounded border border-green-200">
                 <div className="text-xs text-green-600 font-medium mb-1">Total Bill Amount</div>
                 <div className="text-lg font-bold text-green-700">{formatCurrency(summary.totalReceipts)}</div>
@@ -429,6 +589,27 @@ export function TransactionTable({ company }: TransactionTableProps) {
                 </div>
               </div>
             </div>
+            
+            {/* Print view - show printable summary (excluding checked) */}
+            <div className="print-only" style={{ display: 'none' }}>
+              <div className="text-sm font-semibold text-yellow-700 bg-yellow-100 px-3 py-1 rounded inline-block mb-2">Current Bills</div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 print-only" style={{ display: 'none' }}>
+              <div className="text-center p-2 bg-green-50 rounded border border-green-200">
+                <div className="text-xs text-green-600 font-medium mb-1">Total Bill Amount</div>
+                <div className="text-lg font-bold text-green-700">{formatCurrency(printableSummary.totalReceipts)}</div>
+              </div>
+              <div className="text-center p-2 bg-red-50 rounded border border-red-200">
+                <div className="text-xs text-red-600 font-medium mb-1">Total Payments Received</div>
+                <div className="text-lg font-bold text-red-700">{formatCurrency(printableSummary.totalPayments)}</div>
+              </div>
+              <div className="text-center p-2 bg-blue-50 rounded border border-blue-200">
+                <div className="text-xs text-blue-600 font-medium mb-1">Final Balance</div>
+                <div className={`text-lg font-bold ${printableSummary.finalBalance >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                  {formatCurrency(printableSummary.finalBalance)}
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -437,36 +618,50 @@ export function TransactionTable({ company }: TransactionTableProps) {
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <span>Transaction Records</span>
-            <Badge variant="secondary">{transactions.length} transactions</Badge>
+            <Badge variant="secondary">
+              {filteredTransactions.length} {filteredTransactions.length !== transactions.length && `of ${transactions.length}`} transactions
+            </Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          {transactions.length === 0 ? (
+          {filteredTransactions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12">
-              <div className="text-muted-foreground mb-4">No transactions found</div>
-              <AddTransactionDialog company={company} onSuccess={fetchTransactions} />
+              <div className="text-muted-foreground mb-4">
+                {transactions.length === 0 ? 'No transactions found' : 'No transactions in selected date range'}
+              </div>
+              {transactions.length === 0 && <AddTransactionDialog company={company} onSuccess={fetchTransactions} />}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
+            <div>
+              <Table className="table-fixed">
                 <TableHeader>
                   <TableRow className="bg-muted/50">
-                    <TableHead className="w-16 text-center font-semibold">S.NO</TableHead>
-                    <TableHead className="w-32 font-semibold">DATE</TableHead>
-                    <TableHead className="w-20 font-semibold">TYPE</TableHead>
-                    <TableHead className="w-28 font-semibold">BILL NUMBER</TableHead>
-                    <TableHead className="w-32 font-semibold">YOUR REF</TableHead>
-                    <TableHead className="font-semibold">DESCRIPTION</TableHead>
-                    <TableHead className="w-32 text-right font-semibold">BILL AMOUNT</TableHead>
-                    <TableHead className="w-32 text-right font-semibold">PAYMENTS RECEIVED</TableHead>
-                    <TableHead className="w-32 text-right font-semibold">BALANCE</TableHead>
-                    <TableHead className="w-24 text-center font-semibold no-print">ACTIONS</TableHead>
+                    <TableHead className="w-8 text-center font-semibold no-print">✓</TableHead>
+                    <TableHead className="w-12 text-center font-semibold">S.NO</TableHead>
+                    <TableHead className="w-24 font-semibold">DATE</TableHead>
+                    <TableHead className="w-16 font-semibold">TYPE</TableHead>
+                    <TableHead className="w-24 font-semibold">BILL NO</TableHead>
+                    <TableHead className="w-48 font-semibold">YOUR REF</TableHead>
+                    <TableHead className="font-semibold max-w-xs">DESCRIPTION</TableHead>
+                    <TableHead className="w-28 text-right font-semibold">BILL AMT</TableHead>
+                    <TableHead className="w-28 text-right font-semibold">PAYMENTS</TableHead>
+                    <TableHead className="w-28 text-right font-semibold">BALANCE</TableHead>
+                    <TableHead className="w-20 text-center font-semibold no-print">ACTIONS</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {transactionsWithBalance.map((transaction) => (
-                    <TableRow key={transaction.id} className="hover:bg-muted/30">
-                      <TableCell className="text-center font-medium">{transaction.serial_number}</TableCell>
+                  {filteredTransactions.map((transaction) => (
+                    <TableRow 
+                      key={transaction.id} 
+                      className={transaction.checked ? "transaction-row-checked hover:bg-muted/30" : "hover:bg-muted/30"}
+                    >
+                      <TableCell className="text-center no-print">
+                        <Checkbox
+                          checked={transaction.checked}
+                          onCheckedChange={() => handleToggleChecked(transaction.id, transaction.checked)}
+                        />
+                      </TableCell>
+                      <TableCell className="text-center font-medium text-sm">{transaction.serial_number}</TableCell>
                       <TableCell className="font-mono text-sm">{formatDate(transaction.transaction_date)}</TableCell>
                       <TableCell className="text-center">
                         <Badge 
@@ -489,13 +684,13 @@ export function TransactionTable({ company }: TransactionTableProps) {
                           <span className="text-muted-foreground">-</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-sm">
                         {transaction.your_ref || '-'}
                       </TableCell>
-                      <TableCell className="font-medium">{getCleanDescription(transaction.description)}</TableCell>
+                      <TableCell className="font-medium text-sm max-w-xs truncate">{getCleanDescription(transaction.description)}</TableCell>
                       <TableCell className="text-right font-mono">
                         {transaction.receipt_amount > 0 ? (
-                          <span className="text-green-600 font-semibold">
+                          <span className="text-green-600 font-semibold text-[15px]">
                             {formatCurrency(transaction.receipt_amount)}
                           </span>
                         ) : (
@@ -504,7 +699,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
                       </TableCell>
                       <TableCell className="text-right font-mono">
                         {transaction.payment_amount > 0 ? (
-                          <span className="text-red-600 font-semibold">
+                          <span className="text-red-600 font-semibold text-[15px]">
                             {formatCurrency(transaction.payment_amount)}
                           </span>
                         ) : (
@@ -512,7 +707,7 @@ export function TransactionTable({ company }: TransactionTableProps) {
                         )}
                       </TableCell>
                       <TableCell className="text-right font-mono font-bold">
-                        <span className={transaction.running_balance >= 0 ? "text-green-700" : "text-red-700"}>
+                        <span className={`text-[15px] ${transaction.running_balance >= 0 ? "text-green-700" : "text-red-700"}`}>
                           {formatCurrency(transaction.running_balance)}
                         </span>
                       </TableCell>
