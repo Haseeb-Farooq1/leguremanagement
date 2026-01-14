@@ -6,9 +6,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Building2, RefreshCw, Plus, Search } from "lucide-react"
+import { Building2, RefreshCw, Plus, Search, Download } from "lucide-react"
 import { TransactionTable } from "./transaction-table"
 import { useToast } from "@/hooks/use-toast"
+import { convertLedgerToExcel, downloadExcel, filterTransactionsByDateRange } from "@/lib/csv-export"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
 
 interface Company {
   id: string
@@ -24,6 +34,11 @@ export function CompanySelector() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
+  const [showExportDialog, setShowExportDialog] = useState(false)
+  const [exportLoading, setExportLoading] = useState(false)
+  const [exportFilterType, setExportFilterType] = useState<"overall" | "yearly" | "monthly">("overall")
+  const [exportYear, setExportYear] = useState(new Date().getFullYear())
+  const [exportMonth, setExportMonth] = useState(new Date().getMonth() + 1)
   const { toast } = useToast()
   const supabase = createClient()
 
@@ -93,6 +108,85 @@ export function CompanySelector() {
     company.location?.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
+  // Export ledger to Excel
+  const handleExportLedger = async () => {
+    try {
+      setExportLoading(true)
+
+      // Fetch all companies with their transactions
+      const { data: companiesData, error: companiesError } = await supabase
+        .from("companies")
+        .select("id, name, location")
+        .order("name")
+
+      if (companiesError) throw companiesError
+
+      const ledgerData = []
+
+      for (const company of companiesData || []) {
+        // Fetch all transactions for this company
+        const { data: transactionsData, error: transactionsError } = await supabase
+          .from("transactions")
+          .select("serial_number, transaction_date, description, receipt_amount, payment_amount, your_ref")
+          .eq("company_id", company.id)
+          .order("serial_number")
+
+        if (transactionsError) {
+          console.error(`Error fetching transactions for ${company.name}:`, transactionsError)
+          continue
+        }
+
+        // Filter transactions based on selected filter type
+        const filteredTransactions = filterTransactionsByDateRange(
+          transactionsData || [],
+          exportFilterType,
+          exportYear,
+          exportMonth
+        )
+
+        ledgerData.push({
+          company_name: company.name,
+          company_location: company.location,
+          transactions: filteredTransactions
+        })
+      }
+
+      // Convert to Excel workbook
+      const workbook = convertLedgerToExcel(ledgerData)
+
+      // Generate filename based on filter type
+      let filterLabel = "overall"
+      if (exportFilterType === "yearly") {
+        filterLabel = `${exportYear}`
+      } else if (exportFilterType === "monthly") {
+        filterLabel = `${exportYear}_${exportMonth.toString().padStart(2, '0')}`
+      }
+
+      const now = new Date()
+      const dateStr = now.toISOString().split("T")[0]
+      const filename = `ledger_${filterLabel}_${dateStr}.xlsx`
+
+      // Download the file
+      downloadExcel(workbook, filename)
+
+      toast({
+        title: "Export Successful",
+        description: `Ledger exported to ${filename}`,
+      })
+
+      setShowExportDialog(false)
+    } catch (error: any) {
+      console.error("Error exporting ledger:", error)
+      toast({
+        title: "Export Failed",
+        description: error.message || "Failed to export ledger. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setExportLoading(false)
+    }
+  }
+
   if (loading && !refreshing) {
     return (
       <div className="flex items-center justify-center p-8">
@@ -148,6 +242,135 @@ export function CompanySelector() {
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
+
+            {/* Export Excel Dialog */}
+            <Dialog open={showExportDialog} onOpenChange={setShowExportDialog}>
+              <DialogTrigger asChild>
+                <Button
+                  variant="default"
+                  size="sm"
+                  className="gap-2 bg-green-600 hover:bg-green-700"
+                  title="Export ledger to Excel"
+                >
+                  <Download className="h-4 w-4" />
+                  Export Excel
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[500px]">
+                <DialogHeader>
+                  <DialogTitle>Export Ledger to Excel</DialogTitle>
+                  <DialogDescription>
+                    Download an Excel file with a summary sheet and individual sheets for each company's transactions.
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="filter-type">Filter Type</Label>
+                    <Select 
+                      value={exportFilterType} 
+                      onValueChange={(value: any) => setExportFilterType(value)}
+                    >
+                      <SelectTrigger id="filter-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="overall">Overall (All Time)</SelectItem>
+                        <SelectItem value="yearly">Yearly</SelectItem>
+                        <SelectItem value="monthly">Monthly</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {exportFilterType === "yearly" && (
+                    <div className="space-y-2">
+                      <Label htmlFor="year">Select Year</Label>
+                      <Select 
+                        value={exportYear.toString()} 
+                        onValueChange={(value) => setExportYear(parseInt(value))}
+                      >
+                        <SelectTrigger id="year">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - i).map((year) => (
+                            <SelectItem key={year} value={year.toString()}>
+                              {year}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  {exportFilterType === "monthly" && (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="month-year">Select Year</Label>
+                        <Select 
+                          value={exportYear.toString()} 
+                          onValueChange={(value) => setExportYear(parseInt(value))}
+                        >
+                          <SelectTrigger id="month-year">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - i).map((year) => (
+                              <SelectItem key={year} value={year.toString()}>
+                                {year}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="month">Select Month</Label>
+                        <Select 
+                          value={exportMonth.toString()} 
+                          onValueChange={(value) => setExportMonth(parseInt(value))}
+                        >
+                          <SelectTrigger id="month">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {[
+                              { value: 1, label: "January" },
+                              { value: 2, label: "February" },
+                              { value: 3, label: "March" },
+                              { value: 4, label: "April" },
+                              { value: 5, label: "May" },
+                              { value: 6, label: "June" },
+                              { value: 7, label: "July" },
+                              { value: 8, label: "August" },
+                              { value: 9, label: "September" },
+                              { value: 10, label: "October" },
+                              { value: 11, label: "November" },
+                              { value: 12, label: "December" },
+                            ].map((month) => (
+                              <SelectItem key={month.value} value={month.value.toString()}>
+                                {month.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </>
+                  )}
+
+                  <div className="pt-4 border-t">
+                    <Button 
+                      onClick={handleExportLedger} 
+                      disabled={exportLoading}
+                      className="w-full gap-2"
+                    >
+                      <Download className="h-4 w-4" />
+                      {exportLoading ? "Exporting..." : "Download Excel File"}
+                    </Button>
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
         
