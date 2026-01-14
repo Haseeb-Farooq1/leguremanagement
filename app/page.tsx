@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User, DollarSign, Settings, Users, Eye, X } from "lucide-react"
+import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User, DollarSign, Settings, Users, Eye, X, TrendingUp } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface PendingBill {
@@ -1277,7 +1277,7 @@ export default function HomePage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-5' : 'grid-cols-4'}`}>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-6' : 'grid-cols-4'}`}>
             {isAdmin && (
               <TabsTrigger value="ledger" className="flex items-center gap-1 px-2">
                 <FileText className="h-4 w-4 flex-shrink-0" />
@@ -1316,6 +1316,12 @@ export default function HomePage() {
               <TabsTrigger value="clients-summary" className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
                 Clients Summary
+              </TabsTrigger>
+            )}
+            {isAdmin && (
+              <TabsTrigger value="analytics" className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4" />
+                Analytics
               </TabsTrigger>
             )}
           </TabsList>
@@ -1729,6 +1735,33 @@ export default function HomePage() {
           <TabsContent value="service-charges" className="space-y-6">
             <ServiceChargesManager />
           </TabsContent>
+
+          {isAdmin && (
+            <TabsContent value="analytics" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="h-5 w-5" />
+                    Revenue Analytics
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground mb-4">
+                      View comprehensive revenue analytics from service charges
+                    </p>
+                    <Button
+                      onClick={() => router.push("/analytics")}
+                      className="flex items-center gap-2"
+                    >
+                      <TrendingUp className="h-4 w-4" />
+                      Open Analytics Dashboard
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
 
           {isAdmin && (
             <TabsContent value="clients-summary" className="space-y-6">

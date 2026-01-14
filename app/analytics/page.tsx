@@ -1,0 +1,1031 @@
+"use client"
+
+import { useState, useEffect, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import { createClient } from "@/lib/supabase/client"
+import { useAuth } from "@/hooks/use-auth"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Badge } from "@/components/ui/badge"
+import { 
+  TrendingUp, 
+  DollarSign, 
+  Calendar, 
+  ArrowLeft,
+  BarChart3,
+  PieChart as PieChartIcon,
+  Activity,
+  AlertCircle
+} from "lucide-react"
+import { motion } from "framer-motion"
+import {
+  LineChart,
+  Line,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from "recharts"
+import { format } from "date-fns"
+
+interface BillExpense {
+  id: string
+  bill_id: string
+  expense_type: string
+  paid_by_party: number
+  paid_by_us: number
+}
+
+interface Bill {
+  id: string
+  bill_no: string
+  date: string
+  status: string
+  total_amount: number
+  city: string
+  company_id: string
+  company: {
+    name: string
+  }
+  bill_expenses: BillExpense[]
+}
+
+interface MonthlyRevenue {
+  month: string
+  revenue: number
+  billCount: number
+}
+
+interface DailyRevenue {
+  day: string
+  date: string
+  revenue: number
+  cumulative: number
+}
+
+interface CityRevenue {
+  city: string
+  revenue: number
+  percentage: number
+  billCount: number
+}
+
+interface CompanyRevenue {
+  company: string
+  revenue: number
+}
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ffc658', '#ff7c7c']
+
+export default function AnalyticsPage() {
+  const [bills, setBills] = useState<Bill[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString())
+  const [selectedMonth, setSelectedMonth] = useState<string>("all")
+  const [viewMode, setViewMode] = useState<"monthly" | "daily">("monthly")
+  const { user, loading: authLoading } = useAuth()
+  const router = useRouter()
+  const supabase = createClient()
+
+  // Check if user is admin
+  const isAdmin = user && (user.email === "haseebf793@gmail.com" || user.email === "whitewayint@hotmail.com")
+
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push("/")
+    }
+  }, [authLoading, isAdmin, router])
+
+  useEffect(() => {
+    if (isAdmin) {
+      fetchApprovedBills()
+    }
+  }, [isAdmin])
+
+  const fetchApprovedBills = async () => {
+    try {
+      setLoading(true)
+      
+      // Fetch all bills with status 'sent' (approved in ledger)
+      const { data: billsData, error: billsError } = await supabase
+        .from("bills")
+        .select(`
+          id,
+          bill_no,
+          date,
+          status,
+          total_amount,
+          city,
+          company_id,
+          company:companies(name)
+        `)
+        .eq("status", "sent")
+        .order("date", { ascending: true })
+
+      if (billsError) throw billsError
+
+      // Fetch bill expenses for each bill to get service charges
+      const billsWithExpenses = await Promise.all(
+        (billsData || []).map(async (bill) => {
+          const { data: expenses } = await supabase
+            .from("bill_expenses")
+            .select("*")
+            .eq("bill_id", bill.id)
+
+          return {
+            ...bill,
+            bill_expenses: expenses || []
+          }
+        })
+      )
+
+      setBills(billsWithExpenses as any)
+    } catch (error) {
+      console.error("Error fetching bills:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Calculate service charges revenue from bill expenses
+  // Looking for "Service charges" specifically (both words together)
+  const calculateServiceCharges = (bill: Bill): number => {
+    const serviceChargeExpense = bill.bill_expenses.find(
+      (expense) => {
+        const expenseType = expense.expense_type.toLowerCase()
+        return expenseType.includes("service") && expenseType.includes("charges")
+      }
+    )
+    return serviceChargeExpense ? serviceChargeExpense.paid_by_us : 0
+  }
+
+  // Filter bills based on selected period
+  const filteredBills = useMemo(() => {
+    let filtered = bills
+
+    // Filter by year
+    filtered = filtered.filter((bill) => {
+      const billYear = new Date(bill.date).getFullYear()
+      return billYear.toString() === selectedYear
+    })
+
+    // Filter by month if selected
+    if (selectedMonth !== "all") {
+      filtered = filtered.filter((bill) => {
+        const billMonth = new Date(bill.date).getMonth() + 1
+        return billMonth.toString() === selectedMonth
+      })
+    }
+
+    return filtered
+  }, [bills, selectedYear, selectedMonth])
+
+  // Calculate total revenue from service charges
+  const totalRevenue = useMemo(() => {
+    return filteredBills.reduce((sum, bill) => sum + calculateServiceCharges(bill), 0)
+  }, [filteredBills])
+
+  // Calculate monthly revenue
+  const monthlyRevenue = useMemo((): MonthlyRevenue[] => {
+    const revenueByMonth: { [key: string]: { revenue: number; count: number } } = {}
+
+    filteredBills.forEach((bill) => {
+      const monthKey = format(new Date(bill.date), "MMM yyyy")
+      const revenue = calculateServiceCharges(bill)
+
+      if (!revenueByMonth[monthKey]) {
+        revenueByMonth[monthKey] = { revenue: 0, count: 0 }
+      }
+
+      revenueByMonth[monthKey].revenue += revenue
+      revenueByMonth[monthKey].count += 1
+    })
+
+    return Object.entries(revenueByMonth)
+      .map(([month, data]) => ({
+        month,
+        revenue: Math.round(data.revenue),
+        billCount: data.count
+      }))
+      .sort((a, b) => {
+        const dateA = new Date(a.month)
+        const dateB = new Date(b.month)
+        return dateA.getTime() - dateB.getTime()
+      })
+  }, [filteredBills])
+
+  // Calculate daily revenue for a specific month
+  const dailyRevenue = useMemo((): DailyRevenue[] => {
+    if (selectedMonth === "all") return []
+
+    const year = parseInt(selectedYear)
+    const month = parseInt(selectedMonth) - 1
+    const daysInMonth = new Date(year, month + 1, 0).getDate()
+    
+    const revenueByDay: { [key: number]: number } = {}
+    
+    filteredBills.forEach((bill) => {
+      const billDate = new Date(bill.date)
+      if (billDate.getMonth() === month && billDate.getFullYear() === year) {
+        const day = billDate.getDate()
+        const revenue = calculateServiceCharges(bill)
+        revenueByDay[day] = (revenueByDay[day] || 0) + revenue
+      }
+    })
+
+    let cumulative = 0
+    const dailyData: DailyRevenue[] = []
+    
+    for (let day = 1; day <= daysInMonth; day++) {
+      const revenue = revenueByDay[day] || 0
+      cumulative += revenue
+      dailyData.push({
+        day: day.toString(),
+        date: `${day}/${month + 1}`,
+        revenue: Math.round(revenue),
+        cumulative: Math.round(cumulative)
+      })
+    }
+
+    return dailyData
+  }, [filteredBills, selectedMonth, selectedYear])
+
+  // Calculate revenue by city
+  const cityRevenue = useMemo((): CityRevenue[] => {
+    const revenueByCity: { [key: string]: { revenue: number; count: number } } = {}
+
+    filteredBills.forEach((bill) => {
+      const city = bill.city || "Unknown"
+      const revenue = calculateServiceCharges(bill)
+      if (!revenueByCity[city]) {
+        revenueByCity[city] = { revenue: 0, count: 0 }
+      }
+      revenueByCity[city].revenue += revenue
+      revenueByCity[city].count += 1
+    })
+
+    const total = Object.values(revenueByCity).reduce((sum, val) => sum + val.revenue, 0)
+
+    return Object.entries(revenueByCity).map(([city, data]) => ({
+      city,
+      revenue: Math.round(data.revenue),
+      percentage: total > 0 ? Math.round((data.revenue / total) * 100) : 0,
+      billCount: data.count
+    }))
+  }, [filteredBills])
+
+  // Calculate top companies by revenue
+  const topCompanies = useMemo((): CompanyRevenue[] => {
+    const revenueByCompany: { [key: string]: number } = {}
+
+    filteredBills.forEach((bill) => {
+      const company = (bill.company as any)?.name || "Unknown"
+      const revenue = calculateServiceCharges(bill)
+      revenueByCompany[company] = (revenueByCompany[company] || 0) + revenue
+    })
+
+    return Object.entries(revenueByCompany)
+      .map(([company, revenue]) => ({
+        company,
+        revenue: Math.round(revenue)
+      }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 10)
+  }, [filteredBills])
+
+  // Calculate year-over-year comparison
+  const yearlyComparison = useMemo(() => {
+    const currentYear = parseInt(selectedYear)
+    const previousYear = currentYear - 1
+
+    const currentYearBills = bills.filter(
+      (bill) => new Date(bill.date).getFullYear() === currentYear
+    )
+    const previousYearBills = bills.filter(
+      (bill) => new Date(bill.date).getFullYear() === previousYear
+    )
+
+    const currentRevenue = currentYearBills.reduce((sum, bill) => sum + calculateServiceCharges(bill), 0)
+    const previousRevenue = previousYearBills.reduce((sum, bill) => sum + calculateServiceCharges(bill), 0)
+
+    const growth = previousRevenue > 0 
+      ? ((currentRevenue - previousRevenue) / previousRevenue) * 100 
+      : 0
+
+    return {
+      currentYear,
+      currentRevenue: Math.round(currentRevenue),
+      previousYear,
+      previousRevenue: Math.round(previousRevenue),
+      growth: Math.round(growth * 10) / 10
+    }
+  }, [bills, selectedYear])
+
+  // Get available years
+  const availableYears = useMemo(() => {
+    const years = new Set(bills.map((bill) => new Date(bill.date).getFullYear()))
+    return Array.from(years).sort((a, b) => b - a)
+  }, [bills])
+
+  // Animation variants
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.1
+      }
+    }
+  }
+
+  const itemVariants = {
+    hidden: { y: 20, opacity: 0 },
+    visible: {
+      y: 0,
+      opacity: 1,
+      transition: {
+        type: "spring" as const,
+        stiffness: 100
+      }
+    }
+  }
+
+  if (authLoading || loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading analytics...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!isAdmin) {
+    return null
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8"
+        >
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/")}
+              >
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back to Dashboard
+              </Button>
+              <div>
+                <h1 className="text-4xl font-bold text-gray-900">Revenue Analytics</h1>
+                <p className="text-gray-600 mt-1">Service charges from approved bills in ledger</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Filters */}
+          <div className="flex gap-4 mt-6">
+            <Select value={selectedYear} onValueChange={setSelectedYear}>
+              <SelectTrigger className="w-[180px] bg-white">
+                <SelectValue placeholder="Select Year" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableYears.map((year) => (
+                  <SelectItem key={year} value={year.toString()}>
+                    {year}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+              <SelectTrigger className="w-[180px] bg-white">
+                <SelectValue placeholder="Select Month" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Months</SelectItem>
+                <SelectItem value="1">January</SelectItem>
+                <SelectItem value="2">February</SelectItem>
+                <SelectItem value="3">March</SelectItem>
+                <SelectItem value="4">April</SelectItem>
+                <SelectItem value="5">May</SelectItem>
+                <SelectItem value="6">June</SelectItem>
+                <SelectItem value="7">July</SelectItem>
+                <SelectItem value="8">August</SelectItem>
+                <SelectItem value="9">September</SelectItem>
+                <SelectItem value="10">October</SelectItem>
+                <SelectItem value="11">November</SelectItem>
+                <SelectItem value="12">December</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </motion.div>
+
+        {/* Info message if no data */}
+        {bills.length === 0 && (
+          <Card className="mb-8 border-yellow-200 bg-yellow-50">
+            <CardContent className="flex items-center gap-4 p-6">
+              <AlertCircle className="h-8 w-8 text-yellow-600" />
+              <div>
+                <p className="font-medium text-yellow-900">No data available yet</p>
+                <p className="text-sm text-yellow-700">
+                  Please approve some bills from the Bills tab. Only bills with status "sent" (approved in ledger) will appear here.
+                  The system will automatically extract service charges from each bill's expenses.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Key Metrics */}
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
+        >
+          <motion.div variants={itemVariants}>
+            <Card className="bg-gradient-to-br from-blue-500 to-blue-600 text-white border-0 shadow-lg">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-blue-100">Total Revenue</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-baseline justify-between">
+                  <div className="text-3xl font-bold">
+                    PKR {totalRevenue.toLocaleString()}
+                  </div>
+                  <DollarSign className="h-8 w-8 text-blue-200" />
+                </div>
+                <p className="text-xs text-blue-100 mt-2">
+                  From {filteredBills.length} approved bills
+                </p>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          <motion.div variants={itemVariants}>
+            <Card className="bg-gradient-to-br from-green-500 to-green-600 text-white border-0 shadow-lg">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-green-100">Average per Bill</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-baseline justify-between">
+                  <div className="text-3xl font-bold">
+                    PKR {filteredBills.length > 0 ? Math.round(totalRevenue / filteredBills.length).toLocaleString() : 0}
+                  </div>
+                  <Activity className="h-8 w-8 text-green-200" />
+                </div>
+                <p className="text-xs text-green-100 mt-2">
+                  Per bill revenue average
+                </p>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          <motion.div variants={itemVariants}>
+            <Card className="bg-gradient-to-br from-purple-500 to-purple-600 text-white border-0 shadow-lg">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-purple-100">Year Growth</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-baseline justify-between">
+                  <div className="text-3xl font-bold">
+                    {yearlyComparison.growth > 0 ? "+" : ""}{yearlyComparison.growth}%
+                  </div>
+                  <TrendingUp className="h-8 w-8 text-purple-200" />
+                </div>
+                <p className="text-xs text-purple-100 mt-2">
+                  vs {yearlyComparison.previousYear}
+                </p>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          <motion.div variants={itemVariants}>
+            <Card className="bg-gradient-to-br from-orange-500 to-orange-600 text-white border-0 shadow-lg">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-orange-100">This Period</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-baseline justify-between">
+                  <div className="text-3xl font-bold">
+                    {filteredBills.length}
+                  </div>
+                  <Calendar className="h-8 w-8 text-orange-200" />
+                </div>
+                <p className="text-xs text-orange-100 mt-2">
+                  Total approved bills
+                </p>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </motion.div>
+
+        {/* Charts Section */}
+        <Tabs defaultValue="monthly" className="space-y-6">
+          <TabsList className="bg-white shadow-sm">
+            <TabsTrigger value="monthly">Monthly Trends</TabsTrigger>
+            <TabsTrigger value="cities">City Breakdown</TabsTrigger>
+            <TabsTrigger value="companies">Top Companies</TabsTrigger>
+            <TabsTrigger value="comparison">Year Comparison</TabsTrigger>
+          </TabsList>
+
+          {/* Monthly Trends */}
+          <TabsContent value="monthly">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              <Card className="shadow-lg">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <BarChart3 className="h-5 w-5" />
+                        Revenue Trend
+                      </CardTitle>
+                      <CardDescription>
+                        Service charges revenue {selectedMonth !== "all" && viewMode === "daily" ? "by day (cumulative)" : "by month"}
+                      </CardDescription>
+                    </div>
+                    {selectedMonth !== "all" && (
+                      <Select value={viewMode} onValueChange={(val: any) => setViewMode(val)}>
+                        <SelectTrigger className="w-[180px] bg-white">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="monthly">Monthly View</SelectItem>
+                          <SelectItem value="daily">Daily View</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {bills.length === 0 ? (
+                    <div className="text-center py-12">
+                      <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                      <p className="text-gray-600 mb-2">No approved bills found</p>
+                      <p className="text-sm text-gray-500">
+                        Approve bills with service charges to see revenue analytics
+                      </p>
+                    </div>
+                  ) : selectedMonth !== "all" && viewMode === "daily" ? (
+                    <>
+                      <ResponsiveContainer width="100%" height={400}>
+                        <AreaChart data={dailyRevenue}>
+                          <defs>
+                            <linearGradient id="colorCumulative" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#0088FE" stopOpacity={0.8}/>
+                              <stop offset="95%" stopColor="#0088FE" stopOpacity={0.2}/>
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis 
+                            dataKey="date" 
+                            label={{ value: 'Day of Month', position: 'insideBottom', offset: -5 }}
+                          />
+                          <YAxis />
+                          <Tooltip 
+                            formatter={(value: number) => [`PKR ${value.toLocaleString()}`, '']}
+                            contentStyle={{ backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1px solid #ccc' }}
+                          />
+                          <Legend />
+                          <Area 
+                            type="monotone" 
+                            dataKey="cumulative" 
+                            stroke="#0088FE" 
+                            strokeWidth={2}
+                            fillOpacity={1} 
+                            fill="url(#colorCumulative)" 
+                            name="Cumulative Revenue (PKR)"
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+
+                      <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+                        <div className="grid grid-cols-3 gap-4 text-center">
+                          <div>
+                            <p className="text-sm text-gray-600">Month Total</p>
+                            <p className="text-2xl font-bold text-blue-900">
+                              PKR {dailyRevenue.length > 0 ? dailyRevenue[dailyRevenue.length - 1].cumulative.toLocaleString() : 0}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-gray-600">Days with Revenue</p>
+                            <p className="text-2xl font-bold text-blue-900">
+                              {dailyRevenue.filter((d: any) => d.revenue > 0).length}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-gray-600">Daily Average</p>
+                            <p className="text-2xl font-bold text-blue-900">
+                              PKR {dailyRevenue.length > 0 ? Math.round(dailyRevenue[dailyRevenue.length - 1].cumulative / dailyRevenue.length).toLocaleString() : 0}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <ResponsiveContainer width="100%" height={400}>
+                        <AreaChart data={monthlyRevenue}>
+                          <defs>
+                            <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#0088FE" stopOpacity={0.8}/>
+                              <stop offset="95%" stopColor="#0088FE" stopOpacity={0}/>
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="month" />
+                          <YAxis />
+                          <Tooltip 
+                            formatter={(value: number) => [`PKR ${value.toLocaleString()}`, 'Revenue']}
+                            contentStyle={{ backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1px solid #ccc' }}
+                          />
+                          <Legend />
+                          <Area 
+                            type="monotone" 
+                            dataKey="revenue" 
+                            stroke="#0088FE" 
+                            strokeWidth={2}
+                            fillOpacity={1} 
+                            fill="url(#colorRevenue)" 
+                            name="Revenue (PKR)"
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+
+                      {monthlyRevenue.length > 0 && (
+                        <div className="mt-6 overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className="border-b">
+                                <th className="text-left p-2">Month</th>
+                                <th className="text-right p-2">Revenue</th>
+                                <th className="text-right p-2">Bills</th>
+                                <th className="text-right p-2">Avg/Bill</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {monthlyRevenue.map((item, index) => (
+                                <tr key={index} className="border-b hover:bg-gray-50">
+                                  <td className="p-2 font-medium">{item.month}</td>
+                                  <td className="text-right p-2">PKR {item.revenue.toLocaleString()}</td>
+                                  <td className="text-right p-2">{item.billCount}</td>
+                                  <td className="text-right p-2">
+                                    PKR {Math.round(item.revenue / item.billCount).toLocaleString()}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.div>
+          </TabsContent>
+
+          {/* City Breakdown */}
+          <TabsContent value="cities">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card className="shadow-lg">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <PieChartIcon className="h-5 w-5" />
+                      Revenue by City
+                    </CardTitle>
+                    <CardDescription>Distribution across locations</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {cityRevenue.length === 0 ? (
+                      <div className="text-center py-12">
+                        <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600">No city data available</p>
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height={350}>
+                        <PieChart>
+                          <Pie
+                            data={cityRevenue}
+                            cx="50%"
+                            cy="50%"
+                            labelLine={false}
+                            label={({ city, percentage }) => `${city}: ${percentage}%`}
+                            outerRadius={120}
+                            fill="#8884d8"
+                            dataKey="revenue"
+                          >
+                            {cityRevenue.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip 
+                            formatter={(value: number) => `PKR ${value.toLocaleString()}`}
+                            contentStyle={{ backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1px solid #ccc' }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="shadow-lg">
+                  <CardHeader>
+                    <CardTitle>City Performance</CardTitle>
+                    <CardDescription>Detailed breakdown by location</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {cityRevenue.length === 0 ? (
+                      <div className="text-center py-12">
+                        <p className="text-gray-600">No data to display</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {cityRevenue.map((item, index) => (
+                          <motion.div
+                            key={item.city}
+                            initial={{ opacity: 0, x: -20 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: index * 0.1 }}
+                            className="space-y-2"
+                          >
+                            <div className="flex justify-between items-center">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{item.city}</span>
+                                <Badge variant="secondary" className="text-xs">
+                                  {item.billCount} {item.billCount === 1 ? 'bill' : 'bills'}
+                                </Badge>
+                              </div>
+                              <span className="text-sm text-gray-600">
+                                PKR {item.revenue.toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-2">
+                              <motion.div
+                                initial={{ width: 0 }}
+                                animate={{ width: `${item.percentage}%` }}
+                                transition={{ duration: 1, delay: index * 0.1 }}
+                                className="h-2 rounded-full"
+                                style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                              />
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              {item.percentage}% of total revenue
+                            </div>
+                          </motion.div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </motion.div>
+          </TabsContent>
+
+          {/* Top Companies */}
+          <TabsContent value="companies">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              <Card className="shadow-lg">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <BarChart3 className="h-5 w-5" />
+                    Top 10 Companies by Revenue
+                  </CardTitle>
+                  <CardDescription>Highest revenue-generating clients from service charges</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {topCompanies.length === 0 ? (
+                    <div className="text-center py-12">
+                      <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                      <p className="text-gray-600 mb-2">No company data available</p>
+                      <p className="text-sm text-gray-500">
+                        Approve bills to see company revenue rankings
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <ResponsiveContainer width="100%" height={500}>
+                        <BarChart data={topCompanies}>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="company" angle={-45} textAnchor="end" height={120} />
+                          <YAxis />
+                          <Tooltip 
+                            formatter={(value: number) => [`PKR ${value.toLocaleString()}`, 'Revenue']}
+                            contentStyle={{ backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1px solid #ccc' }}
+                          />
+                          <Legend />
+                          <Bar dataKey="revenue" name="Revenue (PKR)" radius={[8, 8, 0, 0]}>
+                            {topCompanies.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+
+                      <div className="mt-6 overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b">
+                              <th className="text-left p-2">Rank</th>
+                              <th className="text-left p-2">Company</th>
+                              <th className="text-right p-2">Revenue</th>
+                              <th className="text-right p-2">% of Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {topCompanies.map((company, index) => (
+                              <tr key={index} className="border-b hover:bg-gray-50">
+                                <td className="p-2">
+                                  <Badge variant="outline">#{index + 1}</Badge>
+                                </td>
+                                <td className="p-2 font-medium">{company.company}</td>
+                                <td className="text-right p-2">PKR {company.revenue.toLocaleString()}</td>
+                                <td className="text-right p-2">
+                                  {totalRevenue > 0 ? ((company.revenue / totalRevenue) * 100).toFixed(1) : 0}%
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.div>
+          </TabsContent>
+
+          {/* Year Comparison */}
+          <TabsContent value="comparison">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card className="shadow-lg">
+                  <CardHeader>
+                    <CardTitle>Year-over-Year Comparison</CardTitle>
+                    <CardDescription>Revenue growth analysis</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ResponsiveContainer width="100%" height={300}>
+                      <BarChart
+                        data={[
+                          { year: yearlyComparison.previousYear.toString(), revenue: yearlyComparison.previousRevenue },
+                          { year: yearlyComparison.currentYear.toString(), revenue: yearlyComparison.currentRevenue }
+                        ]}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="year" />
+                        <YAxis />
+                        <Tooltip 
+                          formatter={(value: number) => `PKR ${value.toLocaleString()}`}
+                          contentStyle={{ backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1px solid #ccc' }}
+                        />
+                        <Bar dataKey="revenue" fill="#8884d8" radius={[8, 8, 0, 0]}>
+                          <Cell fill="#82ca9d" />
+                          <Cell fill="#0088FE" />
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+
+                    <div className="mt-6 p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-gray-600">Growth Rate</p>
+                          <p className="text-3xl font-bold text-gray-900">
+                            {yearlyComparison.growth > 0 ? "+" : ""}{yearlyComparison.growth}%
+                          </p>
+                        </div>
+                        <div className={`text-4xl ${yearlyComparison.growth >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                          {yearlyComparison.growth >= 0 ? '📈' : '📉'}
+                        </div>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-2">
+                        Compared to {yearlyComparison.previousYear}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="shadow-lg">
+                  <CardHeader>
+                    <CardTitle>Detailed Comparison</CardTitle>
+                    <CardDescription>Side-by-side metrics</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-6">
+                      <div className="p-4 bg-gray-50 rounded-lg">
+                        <p className="text-sm text-gray-600 mb-2">{yearlyComparison.previousYear}</p>
+                        <p className="text-2xl font-bold text-gray-900">
+                          PKR {yearlyComparison.previousRevenue.toLocaleString()}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Total revenue from service charges
+                        </p>
+                      </div>
+
+                      <div className="p-4 bg-blue-50 rounded-lg border-2 border-blue-200">
+                        <p className="text-sm text-blue-600 mb-2">{yearlyComparison.currentYear} (Current)</p>
+                        <p className="text-2xl font-bold text-blue-900">
+                          PKR {yearlyComparison.currentRevenue.toLocaleString()}
+                        </p>
+                        <p className="text-xs text-blue-600 mt-1">
+                          Total revenue from service charges
+                        </p>
+                      </div>
+
+                      <div className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg">
+                        <p className="text-sm text-green-600 mb-2">Revenue Difference</p>
+                        <p className="text-2xl font-bold text-green-900">
+                          PKR {Math.abs(yearlyComparison.currentRevenue - yearlyComparison.previousRevenue).toLocaleString()}
+                        </p>
+                        <p className="text-xs text-green-600 mt-1">
+                          {yearlyComparison.currentRevenue > yearlyComparison.previousRevenue ? 'Increase' : 'Decrease'} from previous year
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </motion.div>
+          </TabsContent>
+        </Tabs>
+
+        {/* All-Time Statistics */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="mt-8"
+        >
+          <Card className="shadow-lg bg-gradient-to-br from-indigo-50 to-purple-50">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5" />
+                All-Time Statistics
+              </CardTitle>
+              <CardDescription>Lifetime revenue from all approved bills</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                  <p className="text-sm text-gray-600 mb-1">Total Revenue</p>
+                  <p className="text-3xl font-bold text-gray-900">
+                    PKR {bills.reduce((sum, bill) => sum + calculateServiceCharges(bill), 0).toLocaleString()}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-600 mb-1">Total Bills</p>
+                  <p className="text-3xl font-bold text-gray-900">
+                    {bills.length}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-600 mb-1">Average Revenue/Bill</p>
+                  <p className="text-3xl font-bold text-gray-900">
+                    PKR {bills.length > 0 ? Math.round(bills.reduce((sum, bill) => sum + calculateServiceCharges(bill), 0) / bills.length).toLocaleString() : 0}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+    </div>
+  )
+}
