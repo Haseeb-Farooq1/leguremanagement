@@ -139,6 +139,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
     if (printContent) {
       const printWindow = window.open('', '_blank')
       if (printWindow) {
+        const topPadding = bill?.city === 'KAR' ? '62.7mm' : '50mm'
         printWindow.document.write(`
           <html>
             <head>
@@ -148,7 +149,7 @@ export function ViewBillDialog({ billId, open, onOpenChange }: ViewBillDialogPro
                   margin: 0;
                   size: auto;
                 }
-                body { font-family: Arial, sans-serif; margin: 0; padding: 20px; padding-top: 50mm; padding-left: 25mm; padding-right: 25mm; font-size: 12px; line-height: 1.4; }
+                body { font-family: Arial, sans-serif; margin: 0; padding: 20px; padding-top: ${topPadding}; padding-left: 25mm; padding-right: 25mm; font-size: 12px; line-height: 1.4; }
                 table { width: 100%; border-collapse: collapse; margin: 5px 0; }
                 th, td { border: 1px solid #000; padding: 3px 5px; text-align: left; vertical-align: middle; }
                 th { background-color: #f0f0f0; font-weight: bold; text-align: center; font-size: 11px; }

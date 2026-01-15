@@ -115,7 +115,7 @@ export function PrintableBill({ bill }: PrintableBillProps) {
           font-size: 12px;
           line-height: 1.4;
           background: white;
-          padding-top: 50mm;
+          padding-top: ${bill.city === 'KAR' ? '62.7mm' : '50mm'};
           padding-left: 25mm;
           padding-right: 25mm;
         }
