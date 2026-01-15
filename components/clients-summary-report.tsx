@@ -46,69 +46,59 @@ export function ClientsSummaryReport() {
     try {
       setLoading(true)
 
-      // Fetch all companies
-      const { data: companiesData, error: companiesError } = await supabase
-        .from("companies")
-        .select("id, name, location")
-        .order("name")
+      // Fetch all data in parallel - MUCH faster than sequential queries
+      const [companiesResult, transactionsResult, billsResult] = await Promise.all([
+        supabase.from("companies").select("id, name, location").order("name"),
+        supabase.from("transactions").select("company_id, description, receipt_amount, payment_amount, transaction_date, balance").order("transaction_date", { ascending: false }),
+        supabase.from("bills").select("company_id, city, date").order("date", { ascending: false })
+      ])
 
-      if (companiesError) {
-        throw companiesError
+      if (companiesResult.error) {
+        throw companiesResult.error
       }
 
+      const companiesData = companiesResult.data || []
+      const allTransactions = transactionsResult.data || []
+      const allBills = billsResult.data || []
+
+      // Group transactions by company_id for fast lookup
+      const transactionsByCompany = new Map<string, typeof allTransactions>()
+      allTransactions.forEach(transaction => {
+        const companyTransactions = transactionsByCompany.get(transaction.company_id) || []
+        companyTransactions.push(transaction)
+        transactionsByCompany.set(transaction.company_id, companyTransactions)
+      })
+
+      // Group bills by company_id and keep only the most recent one
+      const mostRecentBillByCompany = new Map<string, typeof allBills[0]>()
+      allBills.forEach(bill => {
+        if (!mostRecentBillByCompany.has(bill.company_id)) {
+          mostRecentBillByCompany.set(bill.company_id, bill)
+        }
+      })
+
+      // Process each company using the grouped data
       const summaries: CompanySummary[] = []
 
-      for (const company of companiesData || []) {
-        // Fetch transactions (ledger entries) for this company
-        const { data: transactionsData, error: transactionsError } = await supabase
-          .from("transactions")
-          .select("description, receipt_amount, payment_amount, transaction_date, balance")
-          .eq("company_id", company.id)
-          .order("transaction_date", { ascending: false })
-
-        if (transactionsError) {
-          console.error("Error fetching transactions for company:", company.id, transactionsError)
-          continue
-        }
-
-        // Try to fetch the most recent bill for location context (keep this non-blocking)
+      for (const company of companiesData) {
+        const transactionsData = transactionsByCompany.get(company.id) || []
+        
+        // Get the most recent bill location for this company
         let mostRecentBillLocation: string | null = null
-        try {
-          const { data: billsData, error: billsError } = await supabase
-            .from("bills")
-            .select("city, date")
-            .eq("company_id", company.id)
-            // We avoid filtering by status to reduce chances of RLS/policy mismatches
-            .order("date", { ascending: false })
-            .limit(1)
-
-          if (!billsError && billsData && billsData.length > 0) {
-            mostRecentBillLocation = billsData[0].city
-          } else if (billsError) {
-            // Downgrade to a warn and keep processing this company
-            if (process.env.NODE_ENV === "development") {
-              console.warn("Bills lookup skipped for company:", company.id, {
-                message: (billsError as any)?.message,
-                code: (billsError as any)?.code,
-              })
-            }
-          }
-        } catch (e) {
-          // Fully non-blocking – carry on without bill location
-          if (process.env.NODE_ENV === "development") {
-            console.warn("Bills lookup threw for company:", company.id, e)
-          }
+        const mostRecentBill = mostRecentBillByCompany.get(company.id)
+        if (mostRecentBill) {
+          mostRecentBillLocation = mostRecentBill.city
         }
 
         // Calculate totals from actual ledger transactions
-        const totalReceipts = transactionsData?.reduce((sum, transaction) => sum + (transaction.receipt_amount || 0), 0) || 0
-        const totalPayments = transactionsData?.reduce((sum, transaction) => sum + (transaction.payment_amount || 0), 0) || 0
+        const totalReceipts = transactionsData.reduce((sum, transaction) => sum + (transaction.receipt_amount || 0), 0)
+        const totalPayments = transactionsData.reduce((sum, transaction) => sum + (transaction.payment_amount || 0), 0)
         
         // Get the final balance from the most recent transaction
-        const finalBalance = transactionsData && transactionsData.length > 0 ? transactionsData[0].balance : 0
+        const finalBalance = transactionsData.length > 0 ? transactionsData[0].balance : 0
 
         // Count bills from transactions (transactions with receipt amounts are typically bills)
-        const billTransactions = transactionsData?.filter(t => t.receipt_amount > 0) || []
+        const billTransactions = transactionsData.filter(t => t.receipt_amount > 0)
 
         // Get latest dates and bill location from transactions
         const lastBillTransaction = billTransactions.length > 0 ? billTransactions[0] : null
@@ -121,13 +111,13 @@ export function ClientsSummaryReport() {
 
         // Calculate actual payments received (transactions with payment_amount where company owes us)
         // In the ledger, when a company pays us, it reduces their balance
-        const actualPaymentsReceived = transactionsData?.reduce((sum, transaction) => {
+        const actualPaymentsReceived = transactionsData.reduce((sum, transaction) => {
           // Payments that reduce company debt (credits to their account)
           if (transaction.payment_amount > 0 && transaction.receipt_amount === 0) {
             return sum + transaction.payment_amount
           }
           return sum
-        }, 0) || 0
+        }, 0)
 
         summaries.push({
           id: company.id,
@@ -534,7 +524,6 @@ export function ClientsSummaryReport() {
                   <TableRow>
                     <TableHead className="text-center">S.NO</TableHead>
                     <TableHead>Client Name</TableHead>
-                    <TableHead>Location</TableHead>
                     <TableHead className="text-center">Sent Bills</TableHead>
                     <TableHead className="text-right">Bill Amount</TableHead>
                     <TableHead className="text-right">Advances</TableHead>
@@ -549,13 +538,6 @@ export function ClientsSummaryReport() {
                     <TableRow key={company.id}>
                       <TableCell className="text-center font-medium">{index + 1}</TableCell>
                       <TableCell className="font-medium">{company.name}</TableCell>
-                      <TableCell>
-                        {company.location && (
-                          <Badge variant="outline" className="text-xs">
-                            {company.location}
-                          </Badge>
-                        )}
-                      </TableCell>
                       <TableCell className="text-center">{company.totalBills}</TableCell>
                       <TableCell className="text-right font-mono">
                         Rs {formatCurrency(company.totalBillAmount)}

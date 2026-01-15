@@ -1319,10 +1319,14 @@ export default function HomePage() {
               </TabsTrigger>
             )}
             {isAdmin && (
-              <TabsTrigger value="analytics" className="flex items-center gap-2">
+              <Button 
+                variant="ghost" 
+                className="flex items-center gap-2 h-10 px-4 py-2 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                onClick={() => router.push("/analytics")}
+              >
                 <TrendingUp className="h-4 w-4" />
                 Analytics
-              </TabsTrigger>
+              </Button>
             )}
           </TabsList>
 
@@ -1735,33 +1739,6 @@ export default function HomePage() {
           <TabsContent value="service-charges" className="space-y-6">
             <ServiceChargesManager />
           </TabsContent>
-
-          {isAdmin && (
-            <TabsContent value="analytics" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="h-5 w-5" />
-                    Revenue Analytics
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-center py-8">
-                    <p className="text-muted-foreground mb-4">
-                      View comprehensive revenue analytics from service charges
-                    </p>
-                    <Button
-                      onClick={() => router.push("/analytics")}
-                      className="flex items-center gap-2"
-                    >
-                      <TrendingUp className="h-4 w-4" />
-                      Open Analytics Dashboard
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          )}
 
           {isAdmin && (
             <TabsContent value="clients-summary" className="space-y-6">
