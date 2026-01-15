@@ -93,33 +93,40 @@ export default function HomePage() {
       const pendingBillsList: PendingBill[] = []
       
       for (const bill of billsData || []) {
-        const { data: existingTransaction, error: transactionError } = await supabase
-          .from("transactions")
-          .select("id")
-          .eq("company_id", bill.company_id)
-          .ilike("description", `%Bill ${bill.bill_no}%`)
-          .limit(1)
+        try {
+          const { data: existingTransaction, error: transactionError } = await supabase
+            .from("transactions")
+            .select("id")
+            .eq("company_id", bill.company_id)
+            .ilike("description", `%Bill ${bill.bill_no}%`)
+            .limit(1)
 
-        if (transactionError) {
-          console.error("Error checking transaction:", transactionError)
+          if (transactionError) {
+            console.error("Error checking transaction:", transactionError)
+            // Continue processing other bills even if one fails
+            continue
+          }
+
+          // If no transaction found, this bill is pending
+          if (!existingTransaction || existingTransaction.length === 0) {
+            pendingBillsList.push({
+              id: bill.id,
+              bill_no: bill.bill_no,
+              company_id: bill.company_id,
+              company_name: (bill.company as any).name,
+              total_amount: bill.total_amount,
+              balance_amount: bill.balance_amount,
+              date: bill.date,
+              description: bill.description,
+              status: bill.status,
+              action_type: 'new',
+              your_ref: bill.your_ref
+            })
+          }
+        } catch (err) {
+          console.error("Error processing bill:", err)
+          // Continue with next bill
           continue
-        }
-
-        // If no transaction found, this bill is pending
-        if (!existingTransaction || existingTransaction.length === 0) {
-          pendingBillsList.push({
-            id: bill.id,
-            bill_no: bill.bill_no,
-            company_id: bill.company_id,
-            company_name: (bill.company as any).name,
-            total_amount: bill.total_amount,
-            balance_amount: bill.balance_amount,
-            date: bill.date,
-            description: bill.description,
-            status: bill.status,
-            action_type: 'new',
-            your_ref: bill.your_ref
-          })
         }
       }
 
@@ -162,34 +169,39 @@ export default function HomePage() {
       const reviewBillsList: PendingBill[] = []
       
       for (const bill of billsData || []) {
-        // Check if this bill already has a transaction (updated bill)
-        const { data: existingTransaction, error: transactionError } = await supabase
-          .from("transactions")
-          .select("id")
-          .eq("company_id", bill.company_id)
-          .ilike("description", `%Bill ${bill.bill_no}%`)
-          .limit(1)
+        try {
+          // Check if this bill already has a transaction (updated bill)
+          const { data: existingTransaction, error: transactionError } = await supabase
+            .from("transactions")
+            .select("id")
+            .eq("company_id", bill.company_id)
+            .ilike("description", `%Bill ${bill.bill_no}%`)
+            .limit(1)
 
-        if (transactionError) {
-          console.error("Error checking transaction:", transactionError)
+          if (transactionError) {
+            console.error("Error checking transaction:", transactionError)
+            continue
+          }
+
+          const actionType = existingTransaction && existingTransaction.length > 0 ? 'updated' : 'new'
+
+          reviewBillsList.push({
+            id: bill.id,
+            bill_no: bill.bill_no,
+            company_id: bill.company_id,
+            company_name: (bill.company as any).name,
+            total_amount: bill.total_amount,
+            balance_amount: bill.balance_amount,
+            date: bill.date,
+            description: bill.description,
+            status: bill.status,
+            action_type: actionType,
+            your_ref: bill.your_ref
+          })
+        } catch (err) {
+          console.error("Error processing review bill:", err)
           continue
         }
-
-        const actionType = existingTransaction && existingTransaction.length > 0 ? 'updated' : 'new'
-
-        reviewBillsList.push({
-          id: bill.id,
-          bill_no: bill.bill_no,
-          company_id: bill.company_id,
-          company_name: (bill.company as any).name,
-          total_amount: bill.total_amount,
-          balance_amount: bill.balance_amount,
-          date: bill.date,
-          description: bill.description,
-          status: bill.status,
-          action_type: actionType,
-          your_ref: bill.your_ref
-        })
       }
 
       setReviewBills(reviewBillsList)
@@ -700,6 +712,182 @@ export default function HomePage() {
       toast({
         title: "Error",
         description: error?.message || "Failed to add bill to ledger. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const approveSpecificReviewAdvance = async (advanceId: string) => {
+    const advance = reviewAdvances.find(a => a.id === advanceId)
+    if (!advance) return
+
+    try {
+      setLoading(true)
+      console.log("Processing review advance:", advance)
+      
+      if (advance.action_type === 'updated') {
+        // Update existing transaction
+        const { data: existingTransaction, error: findError } = await supabase
+          .from("transactions")
+          .select("*")
+          .eq("company_id", advance.company_id)
+          .ilike("description", `%Advance Payment%`)
+          .single()
+
+        if (findError) {
+          console.error("Error finding existing transaction:", findError)
+          throw findError
+        }
+
+        const { error: updateError } = await supabase
+          .from("transactions")
+          .update({
+            transaction_date: advance.date,
+            description: `Advance Payment - ${advance.description || 'Advance payment received'}`,
+            receipt_amount: 0,
+            payment_amount: advance.amount,
+          })
+          .eq("id", existingTransaction.id)
+
+        if (updateError) {
+          console.error("Error updating transaction:", updateError)
+          throw updateError
+        }
+      } else {
+        // Create new transaction
+        const { data: lastTransaction, error: serialError } = await supabase
+          .from("transactions")
+          .select("serial_number")
+          .eq("company_id", advance.company_id)
+          .order("serial_number", { ascending: false })
+          .limit(1)
+
+        if (serialError) {
+          console.error("Error getting serial number:", serialError)
+          throw serialError
+        }
+
+        const nextSerial = lastTransaction && lastTransaction.length > 0 
+          ? lastTransaction[0].serial_number + 1 
+          : 1
+
+        const transactionData = {
+          company_id: advance.company_id,
+          serial_number: nextSerial,
+          transaction_date: advance.date,
+          description: `Advance Payment - ${advance.description || 'Advance payment received'}`,
+          receipt_amount: 0,
+          payment_amount: advance.amount,
+        }
+
+        const { error: insertError } = await supabase
+          .from("transactions")
+          .insert(transactionData)
+
+        if (insertError) {
+          console.error("Error inserting transaction:", insertError)
+          throw insertError
+        }
+      }
+
+      // Update advance status to 'sent'
+      const { error: updateError } = await supabase
+        .from("advances")
+        .update({ status: "sent" })
+        .eq("id", advance.id)
+
+      if (updateError) {
+        console.error("Error updating advance status:", updateError)
+        throw updateError
+      }
+
+      await fetchReviewAdvances()
+      await fetchPendingAdvances()
+
+      toast({
+        title: "Success",
+        description: `Advance approved and added to ledger!`,
+      })
+    } catch (error: any) {
+      console.error("Error approving advance:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to approve advance. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const approveSpecificPendingAdvance = async (advanceId: string) => {
+    const advance = pendingAdvances.find(a => a.id === advanceId)
+    if (!advance) return
+
+    try {
+      setLoading(true)
+      console.log("Processing pending advance:", advance)
+      
+      // Get the next serial number for this company
+      const { data: lastTransaction, error: serialError } = await supabase
+        .from("transactions")
+        .select("serial_number")
+        .eq("company_id", advance.company_id)
+        .order("serial_number", { ascending: false })
+        .limit(1)
+
+      if (serialError) {
+        console.error("Error getting serial number:", serialError)
+        throw serialError
+      }
+
+      const nextSerial = lastTransaction && lastTransaction.length > 0 
+        ? lastTransaction[0].serial_number + 1 
+        : 1
+
+      // Add advance as a transaction to the ledger
+      const transactionData = {
+        company_id: advance.company_id,
+        serial_number: nextSerial,
+        transaction_date: advance.date,
+        description: `Advance Payment - ${advance.description || 'Advance payment received'}`,
+        receipt_amount: 0,
+        payment_amount: advance.amount,
+      }
+
+      const { error: insertError } = await supabase
+        .from("transactions")
+        .insert(transactionData)
+
+      if (insertError) {
+        console.error("Error inserting transaction:", insertError)
+        throw insertError
+      }
+
+      // Update advance status to 'sent'
+      const { error: updateError } = await supabase
+        .from("advances")
+        .update({ status: "sent" })
+        .eq("id", advance.id)
+
+      if (updateError) {
+        console.error("Error updating advance status:", updateError)
+        throw updateError
+      }
+      
+      await fetchPendingAdvances()
+
+      toast({
+        title: "Success",
+        description: `Advance added to ledger successfully!`,
+      })
+    } catch (error: any) {
+      console.error("Error approving pending advance:", error)
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to add advance to ledger. Please try again.",
         variant: "destructive",
       })
     } finally {
@@ -1256,28 +1444,40 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto p-6">
-        <div className="mb-8 flex justify-between items-start">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">White Way</h1>
-            <p className="text-muted-foreground">Managing ledger and bills for companies</p>
-          </div>
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2 text-sm text-gray-600">
-              <User className="h-4 w-4" />
-              <span>{user.name}</span>
-              <Badge variant="secondary">{user.role}</Badge>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+      {/* Professional Header with Gradient */}
+      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 shadow-lg">
+        <div className="container mx-auto px-6 py-6">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center space-x-4">
+              <div className="h-12 w-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-lg">
+                <FileText className="h-6 w-6 text-white" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-white mb-1">White Way</h1>
+                <p className="text-blue-100">Professional Clearing & Logistics Management</p>
+              </div>
             </div>
-            <Button variant="outline" onClick={handleLogout}>
-              <LogOut className="h-4 w-4 mr-2" />
-              Logout
-            </Button>
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-3 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-lg">
+                <User className="h-4 w-4 text-white" />
+                <span className="text-white font-medium">{user.name}</span>
+                <Badge className="bg-white/20 text-white border-white/30">{user.role}</Badge>
+              </div>
+              <Button variant="secondary" className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white border-white/20" onClick={handleLogout}>
+                <LogOut className="h-4 w-4 mr-2" />
+                Logout
+              </Button>
+            </div>
           </div>
         </div>
+      </div>
+
+      {/* Main Content Area */}
+      <div className="container mx-auto px-6 py-8">
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-6' : 'grid-cols-4'}`}>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-6' : 'grid-cols-4'} bg-white shadow-md rounded-xl p-1.5`}>
             {isAdmin && (
               <TabsTrigger value="ledger" className="flex items-center gap-1 px-2">
                 <FileText className="h-4 w-4 flex-shrink-0" />
@@ -1334,7 +1534,7 @@ export default function HomePage() {
             <TabsContent value="ledger" className="space-y-6">
             {/* Updated Bills Section - Only bills that were edited */}
             {reviewBills.filter(bill => bill.action_type === 'updated').length > 0 && (
-              <Card className="border-blue-200 bg-blue-50">
+              <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 shadow-professional card-hover-effect">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-blue-800">
                     <CheckCircle className="h-5 w-5" />
@@ -1427,7 +1627,7 @@ export default function HomePage() {
 
             {/* New Bills Section - Combines draft bills and new review bills */}
             {(pendingBills.length > 0 || reviewBills.filter(bill => bill.action_type === 'new').length > 0) && (
-              <Card className="border-yellow-200 bg-yellow-50">
+              <Card className="border-yellow-200 bg-gradient-to-br from-yellow-50 to-amber-50 shadow-professional card-hover-effect">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-yellow-800">
                     <AlertCircle className="h-5 w-5" />
@@ -1569,28 +1769,28 @@ export default function HomePage() {
               </Card>
             )}
 
-            {/* Review Advances Section */}
-            {reviewAdvances.length > 0 && (
-              <Card className="border-green-200 bg-green-50">
+            {/* Review Advances Section - Only UPDATED advances */}
+            {reviewAdvances.filter(adv => adv.action_type === 'updated').length > 0 && (
+              <Card className="border-green-200 bg-gradient-to-br from-green-50 to-emerald-50 shadow-professional card-hover-effect">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-green-800">
                     <CheckCircle className="h-5 w-5" />
-                    Advances Pending Review
+                    Updated Advances Pending Review
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
                     <p className="text-green-700">
-                      You have {reviewAdvances.length} advance(s) pending review before adding to the ledger.
+                      You have {reviewAdvances.filter(adv => adv.action_type === 'updated').length} updated advance(s) pending review before adding to the ledger.
                     </p>
                     
                     <div className="space-y-2 max-h-40 overflow-y-auto">
-                      {reviewAdvances.map((advance) => (
+                      {reviewAdvances.filter(adv => adv.action_type === 'updated').map((advance) => (
                         <div key={advance.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Advance Payment</span>
-                            <Badge variant={advance.action_type === 'new' ? 'default' : 'secondary'} className="text-xs">
-                              {advance.action_type === 'new' ? 'New' : 'Updated'}
+                            <Badge variant="secondary" className="text-xs">
+                              Updated
                             </Badge>
                             <Button
                               size="sm"
@@ -1604,6 +1804,16 @@ export default function HomePage() {
                           <span className="text-muted-foreground">{advance.company_name}</span>
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Rs {advance.amount.toFixed(2)}</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => approveSpecificReviewAdvance(advance.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                              title="Approve this advance"
+                            >
+                              <CheckCircle className="h-3 w-3" />
+                            </Button>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1625,7 +1835,7 @@ export default function HomePage() {
                         className="flex-1 flex items-center gap-2"
                       >
                         <CheckCircle className="h-4 w-4" />
-                        {loading ? "Approving..." : `Approve & Add ${reviewAdvances.length} Advance(s) to Ledger`}
+                        {loading ? "Approving..." : `Approve & Add ${reviewAdvances.filter(adv => adv.action_type === 'updated').length} Updated Advance(s) to Ledger`}
                       </Button>
                       <Button
                         variant="outline"
@@ -1634,7 +1844,7 @@ export default function HomePage() {
                         className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
                       >
                         <X className="h-4 w-4" />
-                        {loading ? "Discarding..." : `Discard ${reviewAdvances.length} Advance(s)`}
+                        {loading ? "Discarding..." : `Discard ${reviewAdvances.filter(adv => adv.action_type === 'updated').length} Updated Advance(s)`}
                       </Button>
                     </div>
                   </div>
@@ -1642,26 +1852,30 @@ export default function HomePage() {
               </Card>
             )}
 
-            {/* Pending Advances Notification */}
-            {pendingAdvances.length > 0 && (
-              <Card className="border-purple-200 bg-purple-50">
+            {/* New Advances Section - Combines draft advances and new review advances */}
+            {(pendingAdvances.length > 0 || reviewAdvances.filter(adv => adv.action_type === 'new').length > 0) && (
+              <Card className="border-purple-200 bg-gradient-to-br from-purple-50 to-pink-50 shadow-professional card-hover-effect">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-purple-800">
                     <AlertCircle className="h-5 w-5" />
-                    Pending Advances
+                    New Advances
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
                     <p className="text-purple-700">
-                      You have {pendingAdvances.length} advance(s) that haven't been added to the ledger yet.
+                      You have {pendingAdvances.length + reviewAdvances.filter(adv => adv.action_type === 'new').length} new advance(s) that haven't been added to the ledger yet.
                     </p>
                     
-                    <div className="space-y-2 max-h-32 overflow-y-auto">
-                      {pendingAdvances.slice(0, 3).map((advance) => (
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {/* Show new advances from review section first */}
+                      {reviewAdvances.filter(adv => adv.action_type === 'new').map((advance) => (
                         <div key={advance.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Advance Payment</span>
+                            <Badge variant="default" className="text-xs">
+                              New
+                            </Badge>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1677,6 +1891,16 @@ export default function HomePage() {
                             <Button
                               size="sm"
                               variant="ghost"
+                              onClick={() => approveSpecificReviewAdvance(advance.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                              title="Add this advance to ledger"
+                            >
+                              <CheckCircle className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
                               onClick={() => discardSpecificAdvance(advance.id)}
                               disabled={loading}
                               className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
@@ -1686,30 +1910,85 @@ export default function HomePage() {
                           </div>
                         </div>
                       ))}
-                      {pendingAdvances.length > 3 && (
-                        <div className="text-sm text-muted-foreground text-center">
-                          ... and {pendingAdvances.length - 3} more
+                      {/* Then show draft advances */}
+                      {pendingAdvances.map((advance) => (
+                        <div key={advance.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Advance Payment</span>
+                            <Badge variant="default" className="text-xs">
+                              New
+                            </Badge>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setViewingAdvance(advance)}
+                              className="h-6 w-6 p-0"
+                            >
+                              <Eye className="h-3 w-3" />
+                            </Button>
+                          </div>
+                          <span className="text-muted-foreground">{advance.company_name}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Rs {advance.amount.toFixed(2)}</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => approveSpecificPendingAdvance(advance.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                              title="Add this advance to ledger"
+                            >
+                              <CheckCircle className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => discardSpecificAdvance(advance.id)}
+                              disabled={loading}
+                              className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
                         </div>
-                      )}
+                      ))}
                     </div>
 
                     <div className="flex gap-2">
                       <Button 
-                        onClick={addAdvancesToLedger}
+                        onClick={() => {
+                          // Add both pending advances and new review advances
+                          const newReviewAdvances = reviewAdvances.filter(adv => adv.action_type === 'new')
+                          if (newReviewAdvances.length > 0) {
+                            approveReviewAdvances()
+                          }
+                          if (pendingAdvances.length > 0) {
+                            addAdvancesToLedger()
+                          }
+                        }}
                         disabled={loading}
                         className="flex-1 flex items-center gap-2"
                       >
                         <CheckCircle className="h-4 w-4" />
-                        {loading ? "Adding to Ledger..." : `Add ${pendingAdvances.length} Advance(s) to Ledger`}
+                        {loading ? "Adding to Ledger..." : `Add ${pendingAdvances.length + reviewAdvances.filter(adv => adv.action_type === 'new').length} New Advance(s) to Ledger`}
                       </Button>
                       <Button
                         variant="outline"
-                        onClick={discardPendingAdvances}
+                        onClick={() => {
+                          // Discard both pending advances and new review advances
+                          const newReviewAdvances = reviewAdvances.filter(adv => adv.action_type === 'new')
+                          if (newReviewAdvances.length > 0) {
+                            discardReviewAdvances()
+                          }
+                          if (pendingAdvances.length > 0) {
+                            discardPendingAdvances()
+                          }
+                        }}
                         disabled={loading}
                         className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
                       >
                         <X className="h-4 w-4" />
-                        {loading ? "Discarding..." : `Discard ${pendingAdvances.length} Advance(s)`}
+                        {loading ? "Discarding..." : `Discard ${pendingAdvances.length + reviewAdvances.filter(adv => adv.action_type === 'new').length} New Advance(s)`}
                       </Button>
                     </div>
                   </div>
@@ -1717,9 +1996,12 @@ export default function HomePage() {
               </Card>
             )}
 
-            <Card>
+            <Card className="bg-white shadow-elevated card-hover-effect">
               <CardHeader>
-                <CardTitle>Company Selection</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary" />
+                  Company Selection
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <CompanySelector />

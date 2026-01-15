@@ -6,8 +6,8 @@ import { Toaster } from "@/components/ui/toaster"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "Clearing Management System",
-  description: "Professional clearing and logistics management application",
+  title: "White Way - Clearing Management System",
+  description: "Professional clearing and logistics management application for efficient bill and transaction handling",
   generator: "v0.app",
 }
 

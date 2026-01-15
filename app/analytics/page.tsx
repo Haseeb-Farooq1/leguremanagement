@@ -128,29 +128,21 @@ export default function AnalyticsPage() {
           total_amount,
           city,
           company_id,
-          company:companies(name)
+          company:companies(name),
+          bill_expenses(
+            id,
+            bill_id,
+            expense_type,
+            paid_by_party,
+            paid_by_us
+          )
         `)
         .eq("status", "sent")
         .order("date", { ascending: true })
 
       if (billsError) throw billsError
 
-      // Fetch bill expenses for each bill to get service charges
-      const billsWithExpenses = await Promise.all(
-        (billsData || []).map(async (bill) => {
-          const { data: expenses } = await supabase
-            .from("bill_expenses")
-            .select("*")
-            .eq("bill_id", bill.id)
-
-          return {
-            ...bill,
-            bill_expenses: expenses || []
-          }
-        })
-      )
-
-      setBills(billsWithExpenses as any)
+      setBills(billsData as any || [])
     } catch (error) {
       console.error("Error fetching bills:", error)
     } finally {
@@ -377,35 +369,45 @@ export default function AnalyticsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <div className="flex items-center justify-between mb-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+      {/* Professional Header */}
+      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 shadow-lg">
+        <div className="max-w-7xl mx-auto px-6 py-6">
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => router.push("/")}
+                className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white border-white/20"
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Dashboard
               </Button>
               <div>
-                <h1 className="text-4xl font-bold text-gray-900">Revenue Analytics</h1>
-                <p className="text-gray-600 mt-1">Service charges from approved bills in ledger</p>
+                <h1 className="text-3xl font-bold text-white flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-lg bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                    <TrendingUp className="h-6 w-6 text-white" />
+                  </div>
+                  Revenue Analytics
+                </h1>
+                <p className="text-blue-100 mt-1">Service charges from approved bills in ledger</p>
               </div>
             </div>
           </div>
+        </div>
+      </div>
 
-          {/* Filters */}
-          <div className="flex gap-4 mt-6">
+      <div className="max-w-7xl mx-auto px-6 py-8">
+        {/* Filters */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8"
+        >
+          <div className="flex gap-4 bg-white p-4 rounded-xl shadow-md">
             <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger className="w-[180px] bg-white">
+              <SelectTrigger className="w-[180px] bg-white border-gray-200">
                 <SelectValue placeholder="Select Year" />
               </SelectTrigger>
               <SelectContent>
@@ -418,7 +420,7 @@ export default function AnalyticsPage() {
             </Select>
 
             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-[180px] bg-white">
+              <SelectTrigger className="w-[180px] bg-white border-gray-200">
                 <SelectValue placeholder="Select Month" />
               </SelectTrigger>
               <SelectContent>
@@ -476,7 +478,7 @@ export default function AnalyticsPage() {
                   <DollarSign className="h-8 w-8 text-blue-200" />
                 </div>
                 <p className="text-xs text-blue-100 mt-2">
-                  From {filteredBills.length} approved bills
+                  From {filteredBills.length} of {bills.length} total bills
                 </p>
               </CardContent>
             </Card>
@@ -523,7 +525,7 @@ export default function AnalyticsPage() {
           <motion.div variants={itemVariants}>
             <Card className="bg-gradient-to-br from-orange-500 to-orange-600 text-white border-0 shadow-lg">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-orange-100">This Period</CardTitle>
+                <CardTitle className="text-sm font-medium text-orange-100">Bills in Period</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="flex items-baseline justify-between">
@@ -533,7 +535,7 @@ export default function AnalyticsPage() {
                   <Calendar className="h-8 w-8 text-orange-200" />
                 </div>
                 <p className="text-xs text-orange-100 mt-2">
-                  Total approved bills
+                  {selectedMonth !== "all" ? "This month" : "This year"} • Total: {bills.length} bills
                 </p>
               </CardContent>
             </Card>
@@ -542,7 +544,7 @@ export default function AnalyticsPage() {
 
         {/* Charts Section */}
         <Tabs defaultValue="monthly" className="space-y-6">
-          <TabsList className="bg-white shadow-sm">
+          <TabsList className="bg-white shadow-md rounded-xl p-1.5">
             <TabsTrigger value="monthly">Monthly Trends</TabsTrigger>
             <TabsTrigger value="cities">City Breakdown</TabsTrigger>
             <TabsTrigger value="companies">Top Companies</TabsTrigger>
@@ -556,12 +558,12 @@ export default function AnalyticsPage() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.3 }}
             >
-              <Card className="shadow-lg">
+              <Card className="shadow-elevated card-hover-effect bg-white">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <div>
                       <CardTitle className="flex items-center gap-2">
-                        <BarChart3 className="h-5 w-5" />
+                        <BarChart3 className="h-5 w-5 text-primary" />
                         Revenue Trend
                       </CardTitle>
                       <CardDescription>
@@ -758,7 +760,7 @@ export default function AnalyticsPage() {
                   </CardContent>
                 </Card>
 
-                <Card className="shadow-lg">
+                <Card className="shadow-elevated card-hover-effect bg-white">
                   <CardHeader>
                     <CardTitle>City Performance</CardTitle>
                     <CardDescription>Detailed breakdown by location</CardDescription>
@@ -818,10 +820,10 @@ export default function AnalyticsPage() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.3 }}
             >
-              <Card className="shadow-lg">
+              <Card className="shadow-elevated card-hover-effect bg-white">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <BarChart3 className="h-5 w-5" />
+                    <BarChart3 className="h-5 w-5 text-primary" />
                     Top 10 Companies by Revenue
                   </CardTitle>
                   <CardDescription>Highest revenue-generating clients from service charges</CardDescription>

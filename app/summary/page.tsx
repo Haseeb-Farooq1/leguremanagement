@@ -70,29 +70,62 @@ export default function SummaryPage() {
   const format = (n:number) => new Intl.NumberFormat("en-PK", { style:"currency", currency:"PKR"}).format(n)
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Companies Summary</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div>Loading...</div>
-          ) : (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+      {/* Professional Header */}
+      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 shadow-lg">
+        <div className="max-w-7xl mx-auto px-6 py-6">
+          <h1 className="text-3xl font-bold text-white flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-white/20 backdrop-blur-sm flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M3 3v18h18" />
+                <path d="M18 17V9" />
+                <path d="M13 17V5" />
+                <path d="M8 17v-3" />
+              </svg>
+            </div>
+            Companies Summary
+          </h1>
+          <p className="text-blue-100 mt-1">Overview of all company transactions and balances</p>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-6 py-8">
+        <div className="space-y-6">
+          <Card className="bg-white shadow-elevated card-hover-effect">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+              Companies Summary
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="text-center">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+                  <p className="text-muted-foreground">Loading summary...</p>
+                </div>
+              </div>
+            ) : (
             <>
               <Table>
-                <TableHeader>
+                <TableHeader className="bg-gradient-to-r from-blue-50 to-indigo-50">
                   <TableRow>
-                    <TableHead>Company</TableHead>
-                    <TableHead className="text-right">Bills</TableHead>
-                    <TableHead className="text-right">Total Amount</TableHead>
-                    <TableHead className="text-right">Advance</TableHead>
-                    <TableHead className="text-right">Balance</TableHead>
+                    <TableHead className="font-semibold">Company</TableHead>
+                    <TableHead className="text-right font-semibold">Bills</TableHead>
+                    <TableHead className="text-right font-semibold">Total Amount</TableHead>
+                    <TableHead className="text-right font-semibold">Advance</TableHead>
+                    <TableHead className="text-right font-semibold">Balance</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.map(r => (
-                    <TableRow key={r.company_id}>
+                    <TableRow key={r.company_id} className="hover:bg-blue-50/50 transition-colors">
                       <TableCell>{r.company_name}</TableCell>
                       <TableCell className="text-right">{r.total_bills}</TableCell>
                       <TableCell className="text-right">{format(r.total_amount)}</TableCell>
@@ -103,28 +136,32 @@ export default function SummaryPage() {
                 </TableBody>
               </Table>
               <Separator className="my-4" />
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                <div className="p-3 border rounded-md bg-muted/30">
-                  <div className="font-medium">Total Companies</div>
-                  <div className="text-xl font-bold">{rows.length}</div>
-                </div>
-                <div className="p-3 border rounded-md bg-muted/30">
-                  <div className="font-medium">Total Bills</div>
-                  <div className="text-xl font-bold">{totals.total_bills}</div>
-                </div>
-                <div className="p-3 border rounded-md bg-muted/30">
-                  <div className="font-medium">Total Amount</div>
-                  <div className="text-xl font-bold">{format(totals.total_amount)}</div>
-                </div>
-                <div className="p-3 border rounded-md bg-muted/30">
-                  <div className="font-medium">Total Balance</div>
-                  <div className={`text-xl font-bold ${totals.total_balance>0? 'text-red-600':'text-green-600'}`}>{format(totals.total_balance)}</div>
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-xl">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                  <div className="p-4 border border-blue-200 rounded-lg bg-white shadow-sm">
+                    <div className="font-medium text-muted-foreground mb-1">Total Companies</div>
+                    <div className="text-2xl font-bold text-blue-600">{rows.length}</div>
+                  </div>
+                  <div className="p-4 border border-blue-200 rounded-lg bg-white shadow-sm">
+                    <div className="font-medium text-muted-foreground mb-1">Total Bills</div>
+                    <div className="text-2xl font-bold text-indigo-600">{totals.total_bills}</div>
+                  </div>
+                  <div className="p-4 border border-blue-200 rounded-lg bg-white shadow-sm">
+                    <div className="font-medium text-muted-foreground mb-1">Total Amount</div>
+                    <div className="text-2xl font-bold text-purple-600">{format(totals.total_amount)}</div>
+                  </div>
+                  <div className="p-4 border border-blue-200 rounded-lg bg-white shadow-sm">
+                    <div className="font-medium text-muted-foreground mb-1">Total Balance</div>
+                    <div className={`text-2xl font-bold ${totals.total_balance>0? 'text-red-600':'text-green-600'}`}>{format(totals.total_balance)}</div>
+                  </div>
                 </div>
               </div>
             </>
-          )}
-        </CardContent>
-      </Card>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
+  </div>
   )
 }

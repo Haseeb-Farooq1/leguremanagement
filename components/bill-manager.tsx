@@ -534,17 +534,43 @@ export function BillManager() {
       {selectedCompany && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-3">
-              <Building2 className="h-5 w-5 text-primary" />
-              <div>
-                <div className="text-lg">{selectedCompany.name}</div>
-                {selectedCompany.location && (
-                  <div className="text-sm font-normal text-muted-foreground">
-                    {selectedCompany.location}
-                  </div>
-                )}
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedCompany(null)}
+                  className="mr-2"
+                >
+                  ← Back
+                </Button>
+                <Building2 className="h-5 w-5 text-primary" />
+                <div>
+                  <div className="text-lg">{selectedCompany.name}</div>
+                  {selectedCompany.location && (
+                    <div className="text-sm font-normal text-muted-foreground">
+                      {selectedCompany.location}
+                    </div>
+                  )}
+                </div>
+              </CardTitle>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRefresh}
+                  disabled={refreshing}
+                  className="gap-2"
+                >
+                  <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+                  {refreshing ? 'Refreshing...' : 'Refresh'}
+                </Button>
+                <Button onClick={() => setShowCreateDialog(true)} className="gap-2">
+                  <Plus className="h-4 w-4" />
+                  New Bill
+                </Button>
               </div>
-            </CardTitle>
+            </div>
           </CardHeader>
           <CardContent>
             {getCompanyBills(selectedCompany.id).length === 0 ? (

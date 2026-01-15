@@ -446,7 +446,7 @@ export function ClientsSummaryReport() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 print-summary-cards">
           <Card className="print-summary-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium"><h3>Sent Bills</h3></CardTitle>
+              <CardTitle className="text-sm font-medium"><h3>Transactions</h3></CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
@@ -524,7 +524,7 @@ export function ClientsSummaryReport() {
                   <TableRow>
                     <TableHead className="text-center">S.NO</TableHead>
                     <TableHead>Client Name</TableHead>
-                    <TableHead className="text-center">Sent Bills</TableHead>
+                    <TableHead className="text-center">Transactions</TableHead>
                     <TableHead className="text-right">Bill Amount</TableHead>
                     <TableHead className="text-right">Advances</TableHead>
                     <TableHead className="text-right">Received</TableHead>
