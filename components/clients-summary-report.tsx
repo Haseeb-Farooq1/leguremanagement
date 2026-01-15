@@ -39,6 +39,7 @@ export function ClientsSummaryReport() {
   const [deleteCompanyId, setDeleteCompanyId] = useState<string | null>(null)
   const [deleteCompanyName, setDeleteCompanyName] = useState("")
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [totalTransactionCount, setTotalTransactionCount] = useState(0)
   const { toast } = useToast()
   const supabase = createClient()
 
@@ -60,6 +61,9 @@ export function ClientsSummaryReport() {
       const companiesData = companiesResult.data || []
       const allTransactions = transactionsResult.data || []
       const allBills = billsResult.data || []
+
+      // Set total transaction count
+      setTotalTransactionCount(allTransactions.length)
 
       // Group transactions by company_id for fast lookup
       const transactionsByCompany = new Map<string, typeof allTransactions>()
@@ -124,7 +128,7 @@ export function ClientsSummaryReport() {
           name: company.name,
           location: company.location,
           billLocation: mostRecentBillLocation,
-          totalBills: billTransactions.length,
+          totalBills: transactionsData.length,
           totalBillAmount: totalReceipts, // Total bills issued
           totalAdvances: totalPayments, // Total advances/payments from ledger  
           totalReceived: actualPaymentsReceived, // Actual payment transactions received
@@ -442,8 +446,10 @@ export function ClientsSummaryReport() {
         <Button onClick={fetchCompanySummary} variant="outline">
           Refresh Data
         </Button>
-      </div>        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 print-summary-cards">
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 print-summary-cards">
           <Card className="print-summary-card">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium"><h3>Transactions</h3></CardTitle>

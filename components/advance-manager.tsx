@@ -305,6 +305,53 @@ export function AdvanceManager() {
     return filteredAdvances.filter(advance => advance.company_id === companyId).length
   }
 
+  // Calculate statistics
+  const totalAdvances = advances.length
+  const approvedAdvances = advances.filter(a => a.status === 'sent').length
+  const newAdvances = advances.filter(a => a.status === 'draft').length
+  const updatedAdvances = advances.filter(a => a.status === 'pending_review').length
+  const totalApprovedAmount = advances
+    .filter(a => a.status === 'sent')
+    .reduce((sum, a) => sum + a.amount, 0)
+
+  // Diagnostic function to check for orphaned advances
+  const checkDataIntegrity = useCallback(async () => {
+    try {
+      const approvedAdvancesList = advances.filter(a => a.status === 'sent')
+      
+      let orphanedCount = 0
+      for (const advance of approvedAdvancesList) {
+        const { data: transactions, error } = await supabase
+          .from("transactions")
+          .select("id")
+          .eq("company_id", advance.company_id)
+          .ilike("description", `%Advance Payment%`)
+          .limit(1)
+        
+        if (!error && (!transactions || transactions.length === 0)) {
+          console.warn(`Orphaned advance found: ${advance.advance_no} (ID: ${advance.id}) - marked as sent but no transaction exists`)
+          orphanedCount++
+        }
+      }
+      
+      if (orphanedCount > 0) {
+        toast({
+          title: "Data Integrity Issue",
+          description: `Found ${orphanedCount} advance(s) marked as approved but missing from ledger. Check console for details.`,
+          variant: "destructive",
+          duration: 10000,
+        })
+      } else {
+        toast({
+          title: "Data Integrity Check",
+          description: "All approved advances have corresponding transactions in ledger.",
+        })
+      }
+    } catch (error) {
+      console.error("Error checking data integrity:", error)
+    }
+  }, [advances, supabase, toast])
+
   if (loading && !refreshing) {
     return (
       <Card>
@@ -320,6 +367,26 @@ export function AdvanceManager() {
 
   return (
     <div className="space-y-6">
+      {/* Statistics Card */}
+      <Card className="bg-gradient-to-r from-purple-50 to-pink-50">
+        <CardContent className="pt-6">
+          <div className="grid grid-cols-3 gap-4">
+            <div className="text-center">
+              <div className="text-2xl font-bold text-green-600">{approvedAdvances}</div>
+              <div className="text-sm text-muted-foreground">Approved (In Ledger)</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-yellow-600">{newAdvances}</div>
+              <div className="text-sm text-muted-foreground">New</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-orange-600">{updatedAdvances}</div>
+              <div className="text-sm text-muted-foreground">Updated</div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Global Search Bar */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

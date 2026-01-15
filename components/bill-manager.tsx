@@ -436,6 +436,50 @@ export function BillManager() {
     return filteredBills.filter(bill => bill.company_id === companyId).length
   }
 
+  // Calculate statistics
+  const totalBills = bills.length
+  const approvedBills = bills.filter(b => b.status === 'sent').length
+  const newBills = bills.filter(b => b.status === 'draft').length
+  const updatedBills = bills.filter(b => b.status === 'pending_review').length
+
+  // Diagnostic function to check for orphaned bills
+  const checkDataIntegrity = useCallback(async () => {
+    try {
+      const approvedBillsList = bills.filter(b => b.status === 'sent')
+      
+      let orphanedCount = 0
+      for (const bill of approvedBillsList) {
+        const { data: transactions, error } = await supabase
+          .from("transactions")
+          .select("id")
+          .eq("company_id", bill.company_id)
+          .ilike("description", `%Bill ${bill.bill_no}%`)
+          .limit(1)
+        
+        if (!error && (!transactions || transactions.length === 0)) {
+          console.warn(`Orphaned bill found: ${bill.bill_no} (ID: ${bill.id}) - marked as sent but no transaction exists`)
+          orphanedCount++
+        }
+      }
+      
+      if (orphanedCount > 0) {
+        toast({
+          title: "Data Integrity Issue",
+          description: `Found ${orphanedCount} bill(s) marked as approved but missing from ledger. Check console for details.`,
+          variant: "destructive",
+          duration: 10000,
+        })
+      } else {
+        toast({
+          title: "Data Integrity Check",
+          description: "All approved bills have corresponding transactions in ledger.",
+        })
+      }
+    } catch (error) {
+      console.error("Error checking data integrity:", error)
+    }
+  }, [bills, supabase, toast])
+
   if (loading && !refreshing) {
     return (
       <Card>
@@ -451,6 +495,26 @@ export function BillManager() {
 
   return (
     <div className="space-y-6">
+      {/* Statistics Card */}
+      <Card className="bg-gradient-to-r from-blue-50 to-indigo-50">
+        <CardContent className="pt-6">
+          <div className="grid grid-cols-3 gap-4">
+            <div className="text-center">
+              <div className="text-2xl font-bold text-green-600">{approvedBills}</div>
+              <div className="text-sm text-muted-foreground">Approved (In Ledger)</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-yellow-600">{newBills}</div>
+              <div className="text-sm text-muted-foreground">New</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-orange-600">{updatedBills}</div>
+              <div className="text-sm text-muted-foreground">Updated</div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Global Search Bar */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
