@@ -1,5 +1,5 @@
 "use client"
-// View Job Expense Dialog Component
+
 import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"

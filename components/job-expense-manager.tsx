@@ -1,5 +1,5 @@
 "use client"
-// Job Expense Manager Component
+
 import { useState, useEffect, useCallback } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
