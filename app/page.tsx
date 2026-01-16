@@ -16,8 +16,21 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User, DollarSign, Settings, Users, Eye, X, TrendingUp } from "lucide-react"
+import { FileText, Receipt, CheckCircle, AlertCircle, LogOut, User, DollarSign, Settings, Users, Eye, X, TrendingUp, RefreshCw } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+
+// Helper function to normalize city codes
+function normalizeCityCode(city: string): string {
+  const normalized = city.toLowerCase().trim()
+  // Map various city codes to standard format
+  if (normalized === 'kar' || normalized === 'karachi' || normalized === 'khi') {
+    return 'kar'
+  }
+  if (normalized === 'lhr' || normalized === 'lahore' || normalized === 'lah') {
+    return 'lhr'
+  }
+  return normalized
+}
 
 interface PendingBill {
   id: string
@@ -102,17 +115,15 @@ export default function HomePage() {
             .from("transactions")
             .select("id")
             .eq("company_id", bill.company_id)
-            .ilike("description", `%Bill ${bill.bill_no}%`)
+            .ilike("description", `%Bill ${bill.bill_no} (${bill.city})%`)
             .limit(1)
 
-          if (transactionError) {
-            console.error("Error checking transaction:", transactionError)
-            // Continue processing other bills even if one fails
-            continue
-          }
-
-          // If no transaction found, this bill is pending
-          if (!existingTransaction || existingTransaction.length === 0) {
+          // If no transaction found OR error checking transaction, treat as pending
+          if (transactionError || !existingTransaction || existingTransaction.length === 0) {
+            if (transactionError) {
+              console.error("Error checking transaction for bill", bill.bill_no, "- treating as pending:", transactionError)
+            }
+            
             pendingBillsList.push({
               id: bill.id,
               bill_no: bill.bill_no,
@@ -130,8 +141,21 @@ export default function HomePage() {
           }
         } catch (err) {
           console.error("Error processing bill:", err)
-          // Continue with next bill
-          continue
+          // Still add the bill even if there's an error
+          pendingBillsList.push({
+            id: bill.id,
+            bill_no: bill.bill_no,
+            company_id: bill.company_id,
+            company_name: (bill.company as any).name,
+            total_amount: bill.total_amount,
+            balance_amount: bill.balance_amount,
+            date: bill.date,
+            description: bill.description,
+            status: bill.status,
+            action_type: 'new',
+            your_ref: bill.your_ref,
+            city: bill.city
+          })
         }
       }
 
@@ -181,7 +205,7 @@ export default function HomePage() {
             .from("transactions")
             .select("id")
             .eq("company_id", bill.company_id)
-            .ilike("description", `%Bill ${bill.bill_no}%`)
+            .ilike("description", `%Bill ${bill.bill_no} (${bill.city})%`)
             .limit(1)
 
           if (transactionError) {
@@ -356,7 +380,9 @@ export default function HomePage() {
       const expensesMap = new Map<string, number>()
       if (jobExpenses) {
         jobExpenses.forEach(expense => {
-          const key = `${expense.bill_number}-${expense.city}`
+          // Normalize city name to match bill city format
+          const normalizedCity = normalizeCityCode(expense.city)
+          const key = `${expense.bill_number}-${normalizedCity}`
           expensesMap.set(key, expense.total_expenses)
         })
       }
@@ -367,19 +393,26 @@ export default function HomePage() {
   }, [supabase])
 
   const addBillsToLedger = async () => {
-    if (pendingBills.length === 0) {
+    // Filter bills to only include those with job expenses
+    const billsWithExpenses = pendingBills.filter(bill => {
+      const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+      const jobExpense = jobExpensesMap.get(expenseKey) || 0
+      return jobExpense > 0
+    })
+
+    if (billsWithExpenses.length === 0) {
       toast({
         title: "No Bills to Add",
-        description: "All bills have been added to the ledger.",
+        description: "No bills with job expenses are available to add to the ledger.",
       })
       return
     }
 
     try {
       setLoading(true)
-      console.log("Starting to add bills to ledger. Pending bills:", pendingBills)
+      console.log("Starting to add bills to ledger. Bills with expenses:", billsWithExpenses)
 
-      for (const bill of pendingBills) {
+      for (const bill of billsWithExpenses) {
         console.log("Processing bill:", bill)
         
         // Get the next serial number for this company
@@ -406,7 +439,7 @@ export default function HomePage() {
           company_id: bill.company_id,
           serial_number: nextSerial,
           transaction_date: bill.date,
-          description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+          description: `Bill ${bill.bill_no} (${bill.city}) - ${bill.description || 'Invoice charges'}`,
           receipt_amount: bill.total_amount,
           payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
           your_ref: bill.your_ref || null,
@@ -459,11 +492,13 @@ export default function HomePage() {
         console.log("Successfully updated bill status for:", bill.bill_no)
       }
 
-      await fetchPendingBills()
+      // Update state directly
+      const approvedBillIds = new Set(billsWithExpenses.map(b => b.id))
+      setPendingBills(prev => prev.filter(b => !approvedBillIds.has(b.id)))
 
       toast({
         title: "Success",
-        description: `${pendingBills.length} bill(s) added to ledger successfully!`,
+        description: `${billsWithExpenses.length} bill(s) with job expenses added to ledger successfully!`,
       })
 
     } catch (error: any) {
@@ -490,8 +525,12 @@ export default function HomePage() {
     }
   }
 
-  const approveReviewBills = async () => {
-    if (reviewBills.length === 0) {
+  const approveReviewBills = async (actionType?: 'new' | 'updated') => {
+    const billsToApprove = actionType 
+      ? reviewBills.filter(b => b.action_type === actionType)
+      : reviewBills
+    
+    if (billsToApprove.length === 0) {
       toast({
         title: "No Bills to Review",
         description: "No bills are pending review.",
@@ -501,18 +540,34 @@ export default function HomePage() {
 
     try {
       setLoading(true)
-      console.log("Starting to approve review bills. Bills:", reviewBills)
+      console.log(`Starting to approve ${actionType || 'all'} review bills. Bills:`, billsToApprove)
 
-      for (const bill of reviewBills) {
-        await approveSingleReviewBill(bill)
+      for (const bill of billsToApprove) {
+        // Only approve if it has job expenses
+        const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+        const jobExpense = jobExpensesMap.get(expenseKey) || 0
+        if (jobExpense > 0) {
+          await approveSingleReviewBill(bill)
+        }
       }
 
-      await fetchReviewBills()
-      await fetchPendingBills()
+      // Update state directly
+      const approvedBillIds = new Set(
+        billsToApprove
+          .filter(bill => {
+            const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+            const jobExpense = jobExpensesMap.get(expenseKey) || 0
+            return jobExpense > 0
+          })
+          .map(b => b.id)
+      )
+      setReviewBills(prev => prev.filter(b => !approvedBillIds.has(b.id)))
+
+      const approvedCount = approvedBillIds.size
 
       toast({
         title: "Success",
-        description: `${reviewBills.length} bill(s) approved and added to ledger successfully!`,
+        description: `${approvedCount} bill(s) approved and added to ledger successfully!`,
       })
 
     } catch (error: any) {
@@ -537,7 +592,7 @@ export default function HomePage() {
         .from("transactions")
         .select("*")
         .eq("company_id", bill.company_id)
-        .ilike("description", `%Bill ${bill.bill_no}%`)
+        .ilike("description", `%Bill ${bill.bill_no} (${bill.city})%`)
         .single()
 
       if (findError) {
@@ -549,7 +604,7 @@ export default function HomePage() {
         .from("transactions")
         .update({
           transaction_date: bill.date,
-          description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+          description: `Bill ${bill.bill_no} (${bill.city}) - ${bill.description || 'Invoice charges'}`,
           receipt_amount: bill.total_amount,
           payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
           your_ref: bill.your_ref || null,
@@ -584,7 +639,7 @@ export default function HomePage() {
         company_id: bill.company_id,
         serial_number: nextSerial,
         transaction_date: bill.date,
-        description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+        description: `Bill ${bill.bill_no} (${bill.city}) - ${bill.description || 'Invoice charges'}`,
         receipt_amount: bill.total_amount,
         payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
         your_ref: bill.your_ref || null,
@@ -624,8 +679,8 @@ export default function HomePage() {
       setLoading(true)
       await approveSingleReviewBill(bill)
       
-      await fetchReviewBills()
-      await fetchPendingBills()
+      // Update state directly instead of refetching
+      setReviewBills(prev => prev.filter(b => b.id !== billId))
 
       toast({
         title: "Success",
@@ -675,7 +730,7 @@ export default function HomePage() {
         company_id: bill.company_id,
         serial_number: nextSerial,
         transaction_date: bill.date,
-        description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+        description: `Bill ${bill.bill_no} (${bill.city}) - ${bill.description || 'Invoice charges'}`,
         receipt_amount: bill.total_amount,
         payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
         your_ref: bill.your_ref || null,
@@ -727,7 +782,8 @@ export default function HomePage() {
 
       console.log("Successfully updated bill status for:", bill.bill_no)
       
-      await fetchPendingBills()
+      // Update state directly instead of refetching
+      setPendingBills(prev => prev.filter(b => b.id !== billId))
 
       toast({
         title: "Success",
@@ -1525,9 +1581,9 @@ export default function HomePage() {
                       </Badge>
                     )}
                     {/* Yellow badge for new bills/advances */}
-                    {(pendingBills.length > 0 || reviewBills.filter(bill => bill.action_type === 'new').length > 0 || pendingAdvances.length > 0 || reviewAdvances.filter(adv => adv.action_type === 'new').length > 0) && (
+                    {(pendingBills.length > 0 || reviewBills.length > 0 || pendingAdvances.length > 0 || reviewAdvances.filter(adv => adv.action_type === 'new').length > 0) && (
                       <Badge variant="destructive" className="bg-yellow-600 h-4 min-w-[18px] px-1 text-[10px] leading-none py-0.5">
-                        {pendingBills.length + reviewBills.filter(bill => bill.action_type === 'new').length + pendingAdvances.length + reviewAdvances.filter(adv => adv.action_type === 'new').length}
+                        {pendingBills.length + reviewBills.length + pendingAdvances.length + reviewAdvances.filter(adv => adv.action_type === 'new').length}
                       </Badge>
                     )}
                   </div>
@@ -1570,6 +1626,29 @@ export default function HomePage() {
 
           {isAdmin && (
             <TabsContent value="ledger" className="space-y-6">
+            {/* Refresh Button */}
+            <div className="flex justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  fetchPendingBills()
+                  fetchReviewBills()
+                  fetchPendingAdvances()
+                  fetchReviewAdvances()
+                  fetchJobExpenses()
+                  toast({
+                    title: "Refreshed",
+                    description: "Ledger data has been refreshed",
+                  })
+                }}
+                className="flex items-center gap-2"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Refresh
+              </Button>
+            </div>
+
             {/* Updated Bills Section - Only bills that were edited */}
             {reviewBills.filter(bill => bill.action_type === 'updated').length > 0 && (
               <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 shadow-professional card-hover-effect">
@@ -1586,14 +1665,24 @@ export default function HomePage() {
                     </p>
                     
                     <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {/* Column Headers */}
+                      <div className="flex justify-between items-center gap-2 px-3 text-xs font-bold sticky top-0 bg-gradient-to-br from-blue-50 to-indigo-50 py-2">
+                        <div className="flex-1"></div>
+                        <div className="flex items-center gap-2">
+                          <div className="text-center text-red-700" style={{width: '100px'}}>Bill Amount</div>
+                          <div className="text-center text-orange-700" style={{width: '100px'}}>Job Expense</div>
+                          <div className="text-center text-green-700" style={{width: '100px'}}>Difference</div>
+                          <div style={{width: '52px'}}></div>
+                        </div>
+                      </div>
                       {reviewBills.filter(bill => bill.action_type === 'updated').map((bill) => {
-                        const expenseKey = `${bill.bill_no}-${bill.city}`
+                        const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
                         const jobExpense = jobExpensesMap.get(expenseKey) || 0
                         const difference = bill.total_amount - jobExpense
                         const hasJobExpense = jobExpense > 0
                         
                         return (
-                        <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
+                        <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-3 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
                             <Badge variant="secondary" className="text-xs">
@@ -1607,30 +1696,44 @@ export default function HomePage() {
                             >
                               <Eye className="h-3 w-3" />
                             </Button>
+                            <span className="text-muted-foreground ml-2">{bill.company_name}</span>
                           </div>
-                          <span className="text-muted-foreground">{bill.company_name}</span>
-                          <div className="flex items-center gap-3">
-                            <div className="text-right">
-                              <div className="font-medium">Rs {bill.total_amount.toFixed(2)}</div>
-                              {hasJobExpense && (
-                                <div className="text-xs text-muted-foreground">
-                                  Job Exp: Rs {jobExpense.toFixed(2)} | 
-                                  <span className={difference >= 0 ? "text-green-600 font-medium" : "text-red-600 font-medium"}>
-                                    {' '}Diff: Rs {difference.toFixed(2)}
-                                  </span>
-                                </div>
-                              )}
+                          <div className="flex items-center gap-2">
+                            <div className="bg-red-50 border-2 border-red-200 rounded px-2 py-1" style={{width: '100px'}}>
+                              <div className="text-xs text-red-600 font-semibold text-center">Rs {bill.total_amount.toFixed(2)}</div>
                             </div>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => approveSpecificReviewBill(bill.id)}
-                              disabled={loading}
-                              className="h-6 w-6 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
-                              title="Approve this bill"
-                            >
-                              <CheckCircle className="h-3 w-3" />
-                            </Button>
+                            {hasJobExpense ? (
+                              <div className="bg-orange-50 border-2 border-orange-200 rounded px-2 py-1" style={{width: '100px'}}>
+                                <div className="text-xs text-orange-600 font-semibold text-center">Rs {jobExpense.toFixed(2)}</div>
+                              </div>
+                            ) : (
+                              <div className="bg-gray-50 border-2 border-gray-200 rounded px-2 py-1" style={{width: '100px'}}>
+                                <div className="text-xs text-gray-500 text-center">No Job Exp</div>
+                              </div>
+                            )}
+                            {hasJobExpense ? (
+                              <div className={`${difference >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} border-2 rounded px-2 py-1`} style={{width: '100px'}}>
+                                <div className={`text-xs font-semibold text-center ${difference >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                  Rs {Math.abs(difference).toFixed(2)}
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="bg-gray-50 border-2 border-gray-200 rounded px-2 py-1" style={{width: '100px'}}>
+                                <div className="text-xs text-gray-500 text-center">-</div>
+                              </div>
+                            )}
+                            {hasJobExpense && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => approveSpecificReviewBill(bill.id)}
+                                disabled={loading}
+                                className="h-6 w-6 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                title="Approve this bill"
+                              >
+                                <CheckCircle className="h-3 w-3" />
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1649,16 +1752,26 @@ export default function HomePage() {
                     <div className="flex gap-2">
                       <Button 
                         onClick={() => {
-                          // Approve only updated bills
-                          const updatedBills = reviewBills.filter(bill => bill.action_type === 'updated')
-                          if (updatedBills.length === 0) return
-                          approveReviewBills()
+                          // Approve only updated bills with job expenses
+                          const updatedBillsWithExpenses = reviewBills.filter(bill => {
+                            if (bill.action_type !== 'updated') return false
+                            const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+                            const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                            return jobExpense > 0
+                          })
+                          if (updatedBillsWithExpenses.length === 0) return
+                          approveReviewBills('updated')
                         }}
                         disabled={loading}
                         className="flex-1 flex items-center gap-2"
                       >
                         <CheckCircle className="h-4 w-4" />
-                        {loading ? "Approving..." : `Approve & Add ${reviewBills.filter(bill => bill.action_type === 'updated').length} Updated Bill(s) to Ledger`}
+                        {loading ? "Approving..." : `Approve & Add ${reviewBills.filter(bill => {
+                          if (bill.action_type !== 'updated') return false
+                          const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+                          const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                          return jobExpense > 0
+                        }).length} Updated Bill(s) to Ledger`}
                       </Button>
                       <Button
                         variant="outline"
@@ -1692,19 +1805,29 @@ export default function HomePage() {
                 <CardContent>
                   <div className="space-y-3">
                     <p className="text-yellow-700">
-                      You have {pendingBills.length + reviewBills.filter(bill => bill.action_type === 'new').length} new bill(s) that haven't been added to the ledger yet.
+                      You have {pendingBills.length + reviewBills.length} new bill(s) that haven't been added to the ledger yet.
                     </p>
                     
                     <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {/* Column Headers */}
+                      <div className="flex justify-between items-center gap-2 px-3 text-xs font-bold sticky top-0 bg-gradient-to-br from-yellow-50 to-amber-50 py-2">
+                        <div className="flex-1"></div>
+                        <div className="flex items-center gap-2">
+                          <div className="text-center text-red-700" style={{width: '100px'}}>Bill Amount</div>
+                          <div className="text-center text-orange-700" style={{width: '100px'}}>Job Expense</div>
+                          <div className="text-center text-green-700" style={{width: '100px'}}>Difference</div>
+                          <div style={{width: '52px'}}></div>
+                        </div>
+                      </div>
                       {/* Show new bills from review section first */}
                       {reviewBills.filter(bill => bill.action_type === 'new').map((bill) => {
-                        const expenseKey = `${bill.bill_no}-${bill.city}`
+                        const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
                         const jobExpense = jobExpensesMap.get(expenseKey) || 0
                         const difference = bill.total_amount - jobExpense
                         const hasJobExpense = jobExpense > 0
                         
                         return (
-                        <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
+                        <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-3 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
                             <Badge variant="default" className="text-xs">
@@ -1718,20 +1841,32 @@ export default function HomePage() {
                             >
                               <Eye className="h-3 w-3" />
                             </Button>
+                            <span className="text-muted-foreground ml-2">{bill.company_name}</span>
                           </div>
-                          <span className="text-muted-foreground">{bill.company_name}</span>
-                          <div className="flex items-center gap-3">
-                            <div className="text-right">
-                              <div className="font-medium">Rs {bill.total_amount.toFixed(2)}</div>
-                              {hasJobExpense && (
-                                <div className="text-xs text-muted-foreground">
-                                  Job Exp: Rs {jobExpense.toFixed(2)} | 
-                                  <span className={difference >= 0 ? "text-green-600 font-medium" : "text-red-600 font-medium"}>
-                                    {' '}Diff: Rs {difference.toFixed(2)}
-                                  </span>
-                                </div>
-                              )}
+                          <div className="flex items-center gap-2">
+                            <div className="bg-red-50 border-2 border-red-200 rounded px-2 py-1" style={{width: '100px'}}>
+                              <div className="text-xs text-red-600 font-semibold text-center">Rs {bill.total_amount.toFixed(2)}</div>
                             </div>
+                            {hasJobExpense ? (
+                              <div className="bg-orange-50 border-2 border-orange-200 rounded px-2 py-1" style={{width: '100px'}}>
+                                <div className="text-xs text-orange-600 font-semibold text-center">Rs {jobExpense.toFixed(2)}</div>
+                              </div>
+                            ) : (
+                              <div className="bg-gray-50 border-2 border-gray-200 rounded px-2 py-1" style={{width: '100px'}}>
+                                <div className="text-xs text-gray-500 text-center">No Job Exp</div>
+                              </div>
+                            )}
+                            {hasJobExpense ? (
+                              <div className={`${difference >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} border-2 rounded px-2 py-1`} style={{width: '100px'}}>
+                                <div className={`text-xs font-semibold text-center ${difference >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                  Rs {Math.abs(difference).toFixed(2)}
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="bg-gray-50 border-2 border-gray-200 rounded px-2 py-1" style={{width: '100px'}}>
+                                <div className="text-xs text-gray-500 text-center">-</div>
+                              </div>
+                            )}
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1757,13 +1892,13 @@ export default function HomePage() {
                       })}
                       {/* Then show draft bills */}
                       {pendingBills.map((bill) => {
-                        const expenseKey = `${bill.bill_no}-${bill.city}`
+                        const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
                         const jobExpense = jobExpensesMap.get(expenseKey) || 0
                         const difference = bill.total_amount - jobExpense
                         const hasJobExpense = jobExpense > 0
                         
                         return (
-                        <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
+                        <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-3 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
                             <Badge variant="default" className="text-xs">
@@ -1777,20 +1912,32 @@ export default function HomePage() {
                             >
                               <Eye className="h-3 w-3" />
                             </Button>
+                            <span className="text-muted-foreground ml-2">{bill.company_name}</span>
                           </div>
-                          <span className="text-muted-foreground">{bill.company_name}</span>
-                          <div className="flex items-center gap-3">
-                            <div className="text-right">
-                              <div className="font-medium">Rs {bill.total_amount.toFixed(2)}</div>
-                              {hasJobExpense && (
-                                <div className="text-xs text-muted-foreground">
-                                  Job Exp: Rs {jobExpense.toFixed(2)} | 
-                                  <span className={difference >= 0 ? "text-green-600 font-medium" : "text-red-600 font-medium"}>
-                                    {' '}Diff: Rs {difference.toFixed(2)}
-                                  </span>
-                                </div>
-                              )}
+                          <div className="flex items-center gap-2">
+                            <div className="bg-red-50 border-2 border-red-200 rounded px-2 py-1" style={{width: '100px'}}>
+                              <div className="text-xs text-red-600 font-semibold text-center">Rs {bill.total_amount.toFixed(2)}</div>
                             </div>
+                            {hasJobExpense ? (
+                              <div className="bg-orange-50 border-2 border-orange-200 rounded px-2 py-1" style={{width: '100px'}}>
+                                <div className="text-xs text-orange-600 font-semibold text-center">Rs {jobExpense.toFixed(2)}</div>
+                              </div>
+                            ) : (
+                              <div className="bg-gray-50 border-2 border-gray-200 rounded px-2 py-1" style={{width: '100px'}}>
+                                <div className="text-xs text-gray-500 text-center">No Job Exp</div>
+                              </div>
+                            )}
+                            {hasJobExpense ? (
+                              <div className={`${difference >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} border-2 rounded px-2 py-1`} style={{width: '100px'}}>
+                                <div className={`text-xs font-semibold text-center ${difference >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                  Rs {Math.abs(difference).toFixed(2)}
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="bg-gray-50 border-2 border-gray-200 rounded px-2 py-1" style={{width: '100px'}}>
+                                <div className="text-xs text-gray-500 text-center">-</div>
+                              </div>
+                            )}
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1819,12 +1966,22 @@ export default function HomePage() {
                     <div className="flex gap-2">
                       <Button 
                         onClick={() => {
-                          // Add both pending bills and new review bills
-                          const newReviewBills = reviewBills.filter(bill => bill.action_type === 'new')
-                          if (newReviewBills.length > 0) {
-                            approveReviewBills()
+                          // Add only bills with job expenses
+                          const newReviewBillsWithExpenses = reviewBills.filter(bill => {
+                            if (bill.action_type !== 'new') return false
+                            const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+                            const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                            return jobExpense > 0
+                          })
+                          const pendingBillsWithExpenses = pendingBills.filter(bill => {
+                            const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+                            const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                            return jobExpense > 0
+                          })
+                          if (newReviewBillsWithExpenses.length > 0) {
+                            approveReviewBills('new')
                           }
-                          if (pendingBills.length > 0) {
+                          if (pendingBillsWithExpenses.length > 0) {
                             addBillsToLedger()
                           }
                         }}
@@ -1832,7 +1989,20 @@ export default function HomePage() {
                         className="flex-1 flex items-center gap-2"
                       >
                         <CheckCircle className="h-4 w-4" />
-                        {loading ? "Adding to Ledger..." : `Add ${pendingBills.length + reviewBills.filter(bill => bill.action_type === 'new').length} New Bill(s) to Ledger`}
+                        {loading ? "Adding to Ledger..." : `Add ${(() => {
+                          const newCount = reviewBills.filter(bill => {
+                            if (bill.action_type !== 'new') return false
+                            const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+                            const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                            return jobExpense > 0
+                          }).length
+                          const pendingCount = pendingBills.filter(bill => {
+                            const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+                            const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                            return jobExpense > 0
+                          }).length
+                          return newCount + pendingCount
+                        })()} New Bill(s) to Ledger`}
                       </Button>
                       <Button
                         variant="outline"
@@ -1850,7 +2020,7 @@ export default function HomePage() {
                         className="flex-1 flex items-center gap-2 text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50"
                       >
                         <X className="h-4 w-4" />
-                        {loading ? "Discarding..." : `Discard ${pendingBills.length + reviewBills.filter(bill => bill.action_type === 'new').length} New Bill(s)`}
+                        {loading ? "Discarding..." : `Discard ${pendingBills.length + reviewBills.length} New Bill(s)`}
                       </Button>
                     </div>
                   </div>

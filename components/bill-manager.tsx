@@ -22,6 +22,19 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
+// Helper function to normalize city codes
+function normalizeCityCode(city: string): string {
+  const normalized = city.toLowerCase().trim()
+  // Map various city codes to standard format
+  if (normalized === 'kar' || normalized === 'karachi' || normalized === 'khi') {
+    return 'kar'
+  }
+  if (normalized === 'lhr' || normalized === 'lahore' || normalized === 'lah') {
+    return 'lhr'
+  }
+  return normalized
+}
+
 interface Company {
   id: string
   name: string
@@ -141,7 +154,7 @@ export function BillManager() {
         for (const bill of data || []) {
           const hasTransaction = allTransactions.some(txn => 
             txn.company_id === bill.company_id && 
-            txn.description?.toLowerCase().includes(`bill ${bill.bill_no}`.toLowerCase())
+            txn.description?.toLowerCase().includes(`bill ${bill.bill_no} (${bill.city})`.toLowerCase())
           )
           if (hasTransaction) {
             billsWithTxns.add(bill.id)
@@ -158,7 +171,8 @@ export function BillManager() {
       const expensesMap = new Map<string, number>()
       if (jobExpenses) {
         jobExpenses.forEach(expense => {
-          const key = `${expense.bill_number}-${expense.city}`
+          const normalizedCity = normalizeCityCode(expense.city)
+          const key = `${expense.bill_number}-${normalizedCity}`
           expensesMap.set(key, expense.total_expenses)
         })
       }
@@ -308,32 +322,50 @@ export function BillManager() {
     const bill = bills.find(b => b.id === billId)
     if (!bill) return
 
+    // Check if bill has job expenses
+    const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
+    const jobExpense = jobExpensesMap.get(expenseKey) || 0
+    
+    if (jobExpense === 0) {
+      toast({
+        title: "Cannot Approve",
+        description: `Bill ${bill.bill_no} does not have matching job expenses. Please add job expenses first.`,
+        variant: "destructive",
+      })
+      return
+    }
+
     if (!confirm(`Approve and add Bill ${bill.bill_no} to ledger?`)) {
       return
     }
 
     try {
-      // Check if transaction already exists
-      const { data: existingTransaction } = await supabase
-        .from("transactions")
-        .select("*")
-        .eq("company_id", bill.company_id)
-        .ilike("description", `%Bill ${bill.bill_no}%`)
-        .single()
+      // Check if transaction already exists using the billsWithTransactions set
+      const hasExistingTransaction = billsWithTransactions.has(billId)
 
-      if (existingTransaction) {
+      if (hasExistingTransaction) {
         // Update existing transaction
-        const { error: updateError } = await supabase
+        const { data: existingTransaction } = await supabase
           .from("transactions")
-          .update({
-            transaction_date: bill.date,
-            description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
-            receipt_amount: bill.total_amount,
-            payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
-          })
-          .eq("id", existingTransaction.id)
+          .select("id")
+          .eq("company_id", bill.company_id)
+          .ilike("description", `%Bill ${bill.bill_no} (${bill.city})%`)
+          .limit(1)
+          .single()
 
-        if (updateError) throw updateError
+        if (existingTransaction) {
+          const { error: updateError } = await supabase
+            .from("transactions")
+            .update({
+              transaction_date: bill.date,
+              description: `Bill ${bill.bill_no} (${bill.city}) - ${bill.description || 'Invoice charges'}`,
+              receipt_amount: bill.total_amount,
+              payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
+            })
+            .eq("id", existingTransaction.id)
+
+          if (updateError) throw updateError
+        }
       } else {
         // Create new transaction
         const { data: lastTransaction, error: serialError } = await supabase
@@ -353,7 +385,7 @@ export function BillManager() {
           company_id: bill.company_id,
           serial_number: nextSerial,
           transaction_date: bill.date,
-          description: `Bill ${bill.bill_no} - ${bill.description || 'Invoice charges'}`,
+          description: `Bill ${bill.bill_no} (${bill.city}) - ${bill.description || 'Invoice charges'}`,
           receipt_amount: bill.total_amount,
           payment_amount: bill.balance_amount > 0 ? bill.total_amount - bill.balance_amount : 0,
         }
@@ -373,7 +405,11 @@ export function BillManager() {
 
       if (updateError) throw updateError
 
-      await fetchBills()
+      // Update local state instead of refetching
+      setBills(prevBills => 
+        prevBills.map(b => b.id === billId ? { ...b, status: 'sent' } : b)
+      )
+      
       toast({
         title: "Success",
         description: "Bill approved and added to ledger successfully!",
@@ -475,11 +511,8 @@ export function BillManager() {
   const totalBills = bills.length
   const approvedBills = bills.filter(b => b.status === 'sent').length
   
-  // New bills: draft bills without transactions OR pending_review bills without transactions
-  const newBills = bills.filter(b => 
-    (b.status === 'draft' || b.status === 'pending_review') && 
-    !billsWithTransactions.has(b.id)
-  ).length
+  // New bills: all bills that are NOT sent (includes draft, pending_review, etc.)
+  const newBills = bills.filter(b => b.status !== 'sent').length
   
   // Updated bills: pending_review bills WITH existing transactions
   const updatedBills = bills.filter(b => 
@@ -498,7 +531,7 @@ export function BillManager() {
           .from("transactions")
           .select("id")
           .eq("company_id", bill.company_id)
-          .ilike("description", `%Bill ${bill.bill_no}%`)
+          .ilike("description", `%Bill ${bill.bill_no} (${bill.city})%`)
           .limit(1)
         
         if (!error && (!transactions || transactions.length === 0)) {
@@ -705,19 +738,17 @@ export function BillManager() {
                     <TableHead>GD No.</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead>Bill Amount</TableHead>
-                    <TableHead>Job Expenses</TableHead>
-                    <TableHead>Difference</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {getCompanyBills(selectedCompany.id).map((bill) => {
-                    const expenseKey = `${bill.bill_no}-${bill.city}`
+                    const expenseKey = `${bill.bill_no}-${normalizeCityCode(bill.city)}`
                     const jobExpense = jobExpensesMap.get(expenseKey) || 0
                     const difference = bill.total_amount - jobExpense
                     const hasJobExpense = jobExpense > 0
-                    const canApprove = true
+                    const canApprove = hasJobExpense // Only allow approval if job expenses exist
 
                     return (<TableRow key={bill.id}>
                       <TableCell className="font-medium">{bill.bill_no}</TableCell>
@@ -736,27 +767,11 @@ export function BillManager() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <span className={bill.balance_amount > 0 ? "text-red-600" : "text-green-600"}>
-                          {formatCurrency(bill.balance_amount)}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {hasJobExpense ? (
-                          <span className="text-blue-600 font-medium">
-                            {formatCurrency(jobExpense)}
+                        <div className="bg-red-50 border-2 border-red-200 rounded px-3 py-2 inline-block">
+                          <span className="font-semibold text-red-700">
+                            {formatCurrency(bill.total_amount)}
                           </span>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {hasJobExpense ? (
-                          <span className={difference >= 0 ? "text-green-600 font-medium" : "text-red-600 font-medium"}>
-                            {formatCurrency(difference)}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
+                        </div>
                       </TableCell>
                       <TableCell>{getStatusBadge(bill.status)}</TableCell>
                       <TableCell>
@@ -777,7 +792,7 @@ export function BillManager() {
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          {isAdmin && bill.status === 'draft' && canApprove && (
+                          {isAdmin && (
                             <Button 
                               variant="ghost" 
                               size="sm"

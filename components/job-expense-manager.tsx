@@ -59,6 +59,9 @@ export function JobExpenseManager() {
   const { user } = useAuth()
   const supabase = createClient()
 
+  // Check if user is admin
+  const isAdmin = user && (user.email === "haseebf793@gmail.com" || user.email === "whitewayint@hotmail.com")
+
   const fetchCompanies = useCallback(async () => {
     try {
       const { data, error } = await supabase
@@ -133,6 +136,16 @@ export function JobExpenseManager() {
   }
 
   const handleDelete = async (id: string) => {
+    // Check if user is admin
+    if (!isAdmin) {
+      toast({
+        title: "Access Denied",
+        description: "Only administrators can delete job expenses.",
+        variant: "destructive",
+      })
+      return
+    }
+
     if (!confirm("Are you sure you want to delete this job expense?")) return
 
     try {
@@ -324,13 +337,15 @@ export function JobExpenseManager() {
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(expense.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {isAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(expense.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
