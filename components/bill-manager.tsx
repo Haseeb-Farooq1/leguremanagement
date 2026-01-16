@@ -67,6 +67,8 @@ export function BillManager() {
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [billSearchQuery, setBillSearchQuery] = useState("")
+  const [billsWithTransactions, setBillsWithTransactions] = useState<Set<string>>(new Set())
+  const [jobExpensesMap, setJobExpensesMap] = useState<Map<string, number>>(new Map()) // bill_no+city -> expenses
   const { toast } = useToast()
   const { user } = useAuth()
   const supabase = createClient()
@@ -128,6 +130,39 @@ export function BillManager() {
       }
 
       setBills(data || [])
+
+      // Fetch all transactions once and check which bills have them
+      const { data: allTransactions } = await supabase
+        .from("transactions")
+        .select("description, company_id")
+
+      const billsWithTxns = new Set<string>()
+      if (allTransactions) {
+        for (const bill of data || []) {
+          const hasTransaction = allTransactions.some(txn => 
+            txn.company_id === bill.company_id && 
+            txn.description?.toLowerCase().includes(`bill ${bill.bill_no}`.toLowerCase())
+          )
+          if (hasTransaction) {
+            billsWithTxns.add(bill.id)
+          }
+        }
+      }
+      setBillsWithTransactions(billsWithTxns)
+
+      // Fetch all job expenses
+      const { data: jobExpenses } = await supabase
+        .from("job_expenses")
+        .select("bill_number, city, total_expenses")
+
+      const expensesMap = new Map<string, number>()
+      if (jobExpenses) {
+        jobExpenses.forEach(expense => {
+          const key = `${expense.bill_number}-${expense.city}`
+          expensesMap.set(key, expense.total_expenses)
+        })
+      }
+      setJobExpensesMap(expensesMap)
     } catch (error) {
       console.error("Error:", error)
       toast({
@@ -139,7 +174,7 @@ export function BillManager() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [supabase, refreshing])
+  }, [supabase, refreshing, toast])
 
   useEffect(() => {
     // Only fetch companies once on mount
@@ -439,8 +474,18 @@ export function BillManager() {
   // Calculate statistics
   const totalBills = bills.length
   const approvedBills = bills.filter(b => b.status === 'sent').length
-  const newBills = bills.filter(b => b.status === 'draft').length
-  const updatedBills = bills.filter(b => b.status === 'pending_review').length
+  
+  // New bills: draft bills without transactions OR pending_review bills without transactions
+  const newBills = bills.filter(b => 
+    (b.status === 'draft' || b.status === 'pending_review') && 
+    !billsWithTransactions.has(b.id)
+  ).length
+  
+  // Updated bills: pending_review bills WITH existing transactions
+  const updatedBills = bills.filter(b => 
+    b.status === 'pending_review' && 
+    billsWithTransactions.has(b.id)
+  ).length
 
   // Diagnostic function to check for orphaned bills
   const checkDataIntegrity = useCallback(async () => {
@@ -660,13 +705,21 @@ export function BillManager() {
                     <TableHead>GD No.</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead>Bill Amount</TableHead>
+                    <TableHead>Job Expenses</TableHead>
+                    <TableHead>Difference</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {getCompanyBills(selectedCompany.id).map((bill) => (
-                    <TableRow key={bill.id}>
+                  {getCompanyBills(selectedCompany.id).map((bill) => {
+                    const expenseKey = `${bill.bill_no}-${bill.city}`
+                    const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                    const difference = bill.total_amount - jobExpense
+                    const hasJobExpense = jobExpense > 0
+                    const canApprove = true
+
+                    return (<TableRow key={bill.id}>
                       <TableCell className="font-medium">{bill.bill_no}</TableCell>
                       <TableCell>{formatDate(bill.date)}</TableCell>
                       <TableCell>
@@ -687,6 +740,24 @@ export function BillManager() {
                           {formatCurrency(bill.balance_amount)}
                         </span>
                       </TableCell>
+                      <TableCell>
+                        {hasJobExpense ? (
+                          <span className="text-blue-600 font-medium">
+                            {formatCurrency(jobExpense)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {hasJobExpense ? (
+                          <span className={difference >= 0 ? "text-green-600 font-medium" : "text-red-600 font-medium"}>
+                            {formatCurrency(difference)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
                       <TableCell>{getStatusBadge(bill.status)}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -706,7 +777,7 @@ export function BillManager() {
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          {isAdmin && bill.status === 'draft' && (
+                          {isAdmin && bill.status === 'draft' && canApprove && (
                             <Button 
                               variant="ghost" 
                               size="sm"
@@ -730,8 +801,8 @@ export function BillManager() {
                           )}
                         </div>
                       </TableCell>
-                    </TableRow>
-                  ))}
+                    </TableRow>)
+                  })}
                 </TableBody>
               </Table>
             )}

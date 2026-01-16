@@ -107,8 +107,8 @@ export default function LoginPage() {
       <Card className="w-full max-w-md glass-effect shadow-2xl border-white/20 relative z-10">
         <CardHeader className="space-y-1 pb-6">
           <div className="flex items-center justify-center mb-6">
-            <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg">
-              <LogIn className="h-8 w-8 text-white" />
+            <div className="h-20 w-20 rounded-2xl bg-white flex items-center justify-center shadow-lg p-2">
+              <img src="/logo.png" alt="White Way Logo" className="w-full h-full object-contain" />
             </div>
           </div>
           <CardTitle className="text-3xl font-bold text-center bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Welcome Back</CardTitle>

@@ -100,12 +100,13 @@ export default function AnalyticsPage() {
 
   // Check if user is admin
   const isAdmin = user && (user.email === "haseebf793@gmail.com" || user.email === "whitewayint@hotmail.com")
+  const isJobExpenseUser = user && (user.email === "user2@whiteway.com" || user.email === "userKar@whiteway.com" || user.email === "userLah@whiteway.com")
 
   useEffect(() => {
-    if (!authLoading && !isAdmin) {
-      router.push("/")
+    if (!authLoading && (!isAdmin || isJobExpenseUser)) {
+      router.push(isJobExpenseUser ? "/job-expenses" : "/")
     }
-  }, [authLoading, isAdmin, router])
+  }, [authLoading, isAdmin, isJobExpenseUser, router])
 
   useEffect(() => {
     if (isAdmin) {
@@ -375,6 +376,9 @@ export default function AnalyticsPage() {
         <div className="max-w-7xl mx-auto px-6 py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
+              <div className="h-14 w-14 rounded-xl bg-white flex items-center justify-center shadow-lg p-2">
+                <img src="/logo.png" alt="White Way Logo" className="w-full h-full object-contain" />
+              </div>
               <Button
                 variant="secondary"
                 size="sm"

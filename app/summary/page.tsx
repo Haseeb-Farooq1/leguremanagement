@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { useAuth } from "@/hooks/use-auth"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table"
 import { Separator } from "@/components/ui/separator"
@@ -16,9 +18,23 @@ interface CompanySummaryRow {
 }
 
 export default function SummaryPage() {
+  const router = useRouter()
+  const { user, loading: authLoading } = useAuth()
   const [supabase] = useState(() => createClient())
   const [rows, setRows] = useState<CompanySummaryRow[]>([])
   const [loading, setLoading] = useState(true)
+
+  // Block job expense users
+  const isJobExpenseUser = user && (user.email === "user2@whiteway.com" || user.email === "userKar@whiteway.com" || user.email === "userLah@whiteway.com")
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push("/login")
+    }
+    if (!authLoading && isJobExpenseUser) {
+      router.push("/job-expenses")
+    }
+  }, [user, authLoading, router, isJobExpenseUser])
 
   useEffect(() => {
     const load = async () => {

@@ -81,6 +81,11 @@ export default function BillsPage() {
                   Summary
                 </Button>
               </Link>
+              <Link href="/job-expenses" className="hidden sm:inline-block">
+                <Button variant="secondary" className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white border-white/20 flex items-center gap-2" type="button">
+                  Job Expenses
+                </Button>
+              </Link>
               <Button variant="secondary" className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white border-white/20" onClick={handleLogout}>
                 <LogOut className="h-4 w-4 mr-2" />
                 Logout

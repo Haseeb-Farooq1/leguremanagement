@@ -10,6 +10,7 @@ import { BillManager } from "@/components/bill-manager"
 import { AdvanceManager } from "@/components/advance-manager"
 import { ServiceChargesManager } from "@/components/service-charges-manager"
 import { ClientsSummaryReport } from "@/components/clients-summary-report"
+import { JobExpenseManager } from "@/components/job-expense-manager"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -30,6 +31,7 @@ interface PendingBill {
   status: string
   action_type: 'new' | 'updated'
   your_ref: string | null
+  city: string
 }
 
 interface PendingAdvance {
@@ -53,6 +55,7 @@ export default function HomePage() {
   const [authChecked, setAuthChecked] = useState(false)
   const [viewingAdvance, setViewingAdvance] = useState<PendingAdvance | null>(null)
   const [viewingBill, setViewingBill] = useState<PendingBill | null>(null)
+  const [jobExpensesMap, setJobExpensesMap] = useState<Map<string, number>>(new Map()) // bill_no+city -> expenses
   const { toast } = useToast()
   const { user, loading: authLoading, logout } = useAuth()
   const router = useRouter()
@@ -72,6 +75,7 @@ export default function HomePage() {
           id,
           bill_no,
           company_id,
+          city,
           total_amount,
           balance_amount,
           date,
@@ -120,7 +124,8 @@ export default function HomePage() {
               description: bill.description,
               status: bill.status,
               action_type: 'new',
-              your_ref: bill.your_ref
+              your_ref: bill.your_ref,
+              city: bill.city
             })
           }
         } catch (err) {
@@ -149,6 +154,7 @@ export default function HomePage() {
           id,
           bill_no,
           company_id,
+          city,
           total_amount,
           balance_amount,
           date,
@@ -196,7 +202,8 @@ export default function HomePage() {
             description: bill.description,
             status: bill.status,
             action_type: actionType,
-            your_ref: bill.your_ref
+            your_ref: bill.your_ref,
+            city: bill.city
           })
         } catch (err) {
           console.error("Error processing review bill:", err)
@@ -337,6 +344,25 @@ export default function HomePage() {
         description: "Failed to fetch advances pending review",
         variant: "destructive",
       })
+    }
+  }, [supabase])
+
+  const fetchJobExpenses = useCallback(async () => {
+    try {
+      const { data: jobExpenses } = await supabase
+        .from("job_expenses")
+        .select("bill_number, city, total_expenses")
+
+      const expensesMap = new Map<string, number>()
+      if (jobExpenses) {
+        jobExpenses.forEach(expense => {
+          const key = `${expense.bill_number}-${expense.city}`
+          expensesMap.set(key, expense.total_expenses)
+        })
+      }
+      setJobExpensesMap(expensesMap)
+    } catch (error) {
+      console.error("Error fetching job expenses:", error)
     }
   }, [supabase])
 
@@ -1355,7 +1381,12 @@ export default function HomePage() {
       fetchReviewBills()
       fetchPendingAdvances()
       fetchReviewAdvances()
+      fetchJobExpenses()
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin])
+
+  useEffect(() => {
 
     // Set up real-time subscription for bills table (only for admin)
     if (isAdmin) {
@@ -1380,6 +1411,7 @@ export default function HomePage() {
             setTimeout(() => {
               fetchPendingBills()
               fetchReviewBills()
+              fetchJobExpenses()
             }, 500) // Small delay to ensure data is committed
           }
         )
@@ -1426,8 +1458,10 @@ export default function HomePage() {
       fetchReviewBills()
       fetchPendingAdvances()
       fetchReviewAdvances()
+      fetchJobExpenses()
     }
-  }, [activeTab, fetchPendingBills, fetchReviewBills, fetchPendingAdvances, fetchReviewAdvances, isAdmin])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, isAdmin])
 
   // Show loading spinner while checking auth
   if (authLoading || !authChecked) {
@@ -1450,8 +1484,8 @@ export default function HomePage() {
         <div className="container mx-auto px-6 py-6">
           <div className="flex justify-between items-center">
             <div className="flex items-center space-x-4">
-              <div className="h-12 w-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-lg">
-                <FileText className="h-6 w-6 text-white" />
+              <div className="h-14 w-14 rounded-xl bg-white flex items-center justify-center shadow-lg p-2">
+                <img src="/logo.png" alt="White Way Logo" className="w-full h-full object-contain" />
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-white mb-1">White Way</h1>
@@ -1477,7 +1511,7 @@ export default function HomePage() {
       <div className="container mx-auto px-6 py-8">
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-6' : 'grid-cols-4'} bg-white shadow-md rounded-xl p-1.5`}>
+          <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-7' : 'grid-cols-5'} bg-white shadow-md rounded-xl p-1.5`}>
             {isAdmin && (
               <TabsTrigger value="ledger" className="flex items-center gap-1 px-2">
                 <FileText className="h-4 w-4 flex-shrink-0" />
@@ -1511,6 +1545,10 @@ export default function HomePage() {
             <TabsTrigger value="service-charges" className="flex items-center gap-2">
               <Settings className="h-4 w-4" />
               Management
+            </TabsTrigger>
+            <TabsTrigger value="job-expenses" className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Job Expenses
             </TabsTrigger>
             {isAdmin && (
               <TabsTrigger value="clients-summary" className="flex items-center gap-2">
@@ -1548,7 +1586,13 @@ export default function HomePage() {
                     </p>
                     
                     <div className="space-y-2 max-h-40 overflow-y-auto">
-                      {reviewBills.filter(bill => bill.action_type === 'updated').map((bill) => (
+                      {reviewBills.filter(bill => bill.action_type === 'updated').map((bill) => {
+                        const expenseKey = `${bill.bill_no}-${bill.city}`
+                        const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                        const difference = bill.total_amount - jobExpense
+                        const hasJobExpense = jobExpense > 0
+                        
+                        return (
                         <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
@@ -1565,8 +1609,18 @@ export default function HomePage() {
                             </Button>
                           </div>
                           <span className="text-muted-foreground">{bill.company_name}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right">
+                              <div className="font-medium">Rs {bill.total_amount.toFixed(2)}</div>
+                              {hasJobExpense && (
+                                <div className="text-xs text-muted-foreground">
+                                  Job Exp: Rs {jobExpense.toFixed(2)} | 
+                                  <span className={difference >= 0 ? "text-green-600 font-medium" : "text-red-600 font-medium"}>
+                                    {' '}Diff: Rs {difference.toFixed(2)}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1588,7 +1642,8 @@ export default function HomePage() {
                             </Button>
                           </div>
                         </div>
-                      ))}
+                        )
+                      })}
                     </div>
 
                     <div className="flex gap-2">
@@ -1642,7 +1697,13 @@ export default function HomePage() {
                     
                     <div className="space-y-2 max-h-40 overflow-y-auto">
                       {/* Show new bills from review section first */}
-                      {reviewBills.filter(bill => bill.action_type === 'new').map((bill) => (
+                      {reviewBills.filter(bill => bill.action_type === 'new').map((bill) => {
+                        const expenseKey = `${bill.bill_no}-${bill.city}`
+                        const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                        const difference = bill.total_amount - jobExpense
+                        const hasJobExpense = jobExpense > 0
+                        
+                        return (
                         <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
@@ -1659,8 +1720,18 @@ export default function HomePage() {
                             </Button>
                           </div>
                           <span className="text-muted-foreground">{bill.company_name}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right">
+                              <div className="font-medium">Rs {bill.total_amount.toFixed(2)}</div>
+                              {hasJobExpense && (
+                                <div className="text-xs text-muted-foreground">
+                                  Job Exp: Rs {jobExpense.toFixed(2)} | 
+                                  <span className={difference >= 0 ? "text-green-600 font-medium" : "text-red-600 font-medium"}>
+                                    {' '}Diff: Rs {difference.toFixed(2)}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1682,9 +1753,16 @@ export default function HomePage() {
                             </Button>
                           </div>
                         </div>
-                      ))}
+                        )
+                      })}
                       {/* Then show draft bills */}
-                      {pendingBills.map((bill) => (
+                      {pendingBills.map((bill) => {
+                        const expenseKey = `${bill.bill_no}-${bill.city}`
+                        const jobExpense = jobExpensesMap.get(expenseKey) || 0
+                        const difference = bill.total_amount - jobExpense
+                        const hasJobExpense = jobExpense > 0
+                        
+                        return (
                         <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-2 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
@@ -1701,8 +1779,18 @@ export default function HomePage() {
                             </Button>
                           </div>
                           <span className="text-muted-foreground">{bill.company_name}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">Rs {bill.total_amount.toFixed(2)}</span>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right">
+                              <div className="font-medium">Rs {bill.total_amount.toFixed(2)}</div>
+                              {hasJobExpense && (
+                                <div className="text-xs text-muted-foreground">
+                                  Job Exp: Rs {jobExpense.toFixed(2)} | 
+                                  <span className={difference >= 0 ? "text-green-600 font-medium" : "text-red-600 font-medium"}>
+                                    {' '}Diff: Rs {difference.toFixed(2)}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1724,7 +1812,8 @@ export default function HomePage() {
                             </Button>
                           </div>
                         </div>
-                      ))}
+                        )
+                      })}
                     </div>
 
                     <div className="flex gap-2">
@@ -2020,6 +2109,10 @@ export default function HomePage() {
 
           <TabsContent value="service-charges" className="space-y-6">
             <ServiceChargesManager />
+          </TabsContent>
+
+          <TabsContent value="job-expenses" className="space-y-6">
+            <JobExpenseManager />
           </TabsContent>
 
           {isAdmin && (

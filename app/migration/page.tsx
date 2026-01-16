@@ -1,6 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useAuth } from "@/hooks/use-auth"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -8,7 +10,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 export default function MigrationPage() {
   const [status, setStatus] = useState("")
   const [loading, setLoading] = useState(false)
+  const router = useRouter()
+  const { user, loading: authLoading } = useAuth()
   const supabase = createClient()
+
+  // Block job expense users
+  const isJobExpenseUser = user && (user.email === "user2@whiteway.com" || user.email === "userKar@whiteway.com" || user.email === "userLah@whiteway.com")
+
+  useEffect(() => {
+    if (!authLoading && isJobExpenseUser) {
+      router.push("/job-expenses")
+    }
+  }, [authLoading, isJobExpenseUser, router])
 
   const runMigration = async () => {
     setLoading(true)
