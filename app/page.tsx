@@ -128,7 +128,7 @@ export default function HomePage() {
               id: bill.id,
               bill_no: bill.bill_no,
               company_id: bill.company_id,
-              company_name: (bill.company as any).name,
+              company_name: (bill.company as any)?.name || '- (No Company)',
               total_amount: bill.total_amount,
               balance_amount: bill.balance_amount,
               date: bill.date,
@@ -146,7 +146,7 @@ export default function HomePage() {
             id: bill.id,
             bill_no: bill.bill_no,
             company_id: bill.company_id,
-            company_name: (bill.company as any).name,
+            company_name: (bill.company as any)?.name || '- (No Company)',
             total_amount: bill.total_amount,
             balance_amount: bill.balance_amount,
             date: bill.date,
@@ -219,7 +219,7 @@ export default function HomePage() {
             id: bill.id,
             bill_no: bill.bill_no,
             company_id: bill.company_id,
-            company_name: (bill.company as any).name,
+            company_name: (bill.company as any)?.name || '- (No Company)',
             total_amount: bill.total_amount,
             balance_amount: bill.balance_amount,
             date: bill.date,
@@ -1808,7 +1808,7 @@ export default function HomePage() {
                       You have {pendingBills.length + reviewBills.length} new bill(s) that haven't been added to the ledger yet.
                     </p>
                     
-                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                    <div className="space-y-2 max-h-80 overflow-y-auto">
                       {/* Column Headers */}
                       <div className="flex justify-between items-center gap-2 px-3 text-xs font-bold sticky top-0 bg-gradient-to-br from-yellow-50 to-amber-50 py-2">
                         <div className="flex-1"></div>
@@ -1830,6 +1830,9 @@ export default function HomePage() {
                         <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-3 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
+                            <Badge variant="outline" className="text-xs">
+                              {bill.city}
+                            </Badge>
                             <Badge variant="default" className="text-xs">
                               New
                             </Badge>
@@ -1901,6 +1904,9 @@ export default function HomePage() {
                         <div key={bill.id} className="flex justify-between items-center text-sm bg-white p-3 rounded border">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">Bill {bill.bill_no}</span>
+                            <Badge variant="outline" className="text-xs">
+                              {bill.city}
+                            </Badge>
                             <Badge variant="default" className="text-xs">
                               New
                             </Badge>

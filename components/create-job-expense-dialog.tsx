@@ -26,7 +26,6 @@ interface CreateJobExpenseDialogProps {
 export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companies }: CreateJobExpenseDialogProps) {
   const [loading, setLoading] = useState(false)
   const [jobNumber, setJobNumber] = useState("")
-  const [billNumber, setBillNumber] = useState("")
   const [city, setCity] = useState("KAR")
   const [totalExpenses, setTotalExpenses] = useState("")
   const { toast } = useToast()
@@ -36,7 +35,7 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!jobNumber || !billNumber || !totalExpenses) {
+    if (!jobNumber || !totalExpenses) {
       toast({
         title: "Error",
         description: "Please fill in all required fields",
@@ -62,7 +61,7 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
         .from("job_expenses")
         .insert({
           job_number: jobNumber,
-          bill_number: billNumber,
+          bill_number: jobNumber,
           company_id: null,
           city: city,
           total_expenses: expensesNum,
@@ -90,7 +89,6 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
 
       // Reset form
       setJobNumber("")
-      setBillNumber("")
       setCity("KAR")
       setTotalExpenses("")
 
@@ -127,17 +125,6 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="billNumber">Bill Number *</Label>
-              <Input
-                id="billNumber"
-                value={billNumber}
-                onChange={(e) => setBillNumber(e.target.value)}
-                placeholder="Enter bill number"
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
               <Label htmlFor="city">City *</Label>
               <Select value={city} onValueChange={setCity}>
                 <SelectTrigger id="city">
@@ -145,7 +132,7 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="KAR">Karachi (KAR)</SelectItem>
-                  <SelectItem value="LAH">Lahore (LAH)</SelectItem>
+                  <SelectItem value="LHR">Lahore (LHR)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

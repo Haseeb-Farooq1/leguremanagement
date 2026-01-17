@@ -46,7 +46,7 @@ export async function revertIncorrectlyApprovedBills() {
     // Fetch all job expenses
     const { data: jobExpenses, error: expensesError } = await supabase
       .from("job_expenses")
-      .select("bill_number, city, total_expenses")
+      .select("job_number, city, total_expenses")
 
     if (expensesError) {
       console.error("Error fetching job expenses:", expensesError)
@@ -58,7 +58,7 @@ export async function revertIncorrectlyApprovedBills() {
     if (jobExpenses) {
       jobExpenses.forEach(expense => {
         const normalizedCity = normalizeCityCode(expense.city)
-        const key = `${expense.bill_number}-${normalizedCity}`
+        const key = `${expense.job_number}-${normalizedCity}`
         expensesMap.set(key, expense.total_expenses)
       })
     }

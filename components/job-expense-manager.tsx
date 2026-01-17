@@ -256,7 +256,25 @@ export function JobExpenseManager() {
             </CardTitle>
             <div className="flex gap-2">
               <Button
-                onClick={handleRefresh}
+                onClick={async () => {
+                  setRefreshing(true)
+                  // Force reload from database
+                  const { data } = await supabase
+                    .from("job_expenses")
+                    .select(`
+                      *,
+                      company:companies(id, name, location)
+                    `)
+                    .order("created_at", { ascending: false })
+                  
+                  if (data) setJobExpenses(data)
+                  setRefreshing(false)
+                  
+                  toast({
+                    title: "Refreshed",
+                    description: "Job expenses reloaded from database",
+                  })
+                }}
                 variant="outline"
                 size="sm"
                 disabled={refreshing}
@@ -289,7 +307,6 @@ export function JobExpenseManager() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Job Number</TableHead>
-                  <TableHead>Bill Number</TableHead>
                   <TableHead>City</TableHead>
                   <TableHead>Company</TableHead>
                   <TableHead className="text-right">Total Expenses</TableHead>
@@ -299,15 +316,14 @@ export function JobExpenseManager() {
               <TableBody>
                 {filteredJobExpenses.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                    <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
                       No job expenses found
                     </TableCell>
                   </TableRow>
                 ) : (
                   filteredJobExpenses.map((expense) => (
                     <TableRow key={expense.id}>
-                      <TableCell className="font-medium">{expense.job_number}</TableCell>
-                      <TableCell>{expense.bill_number}</TableCell>
+                      <TableCell className="font-medium">{expense.bill_number}</TableCell>
                       <TableCell>
                         <Badge variant="outline">{expense.city}</Badge>
                       </TableCell>

@@ -9,7 +9,6 @@ import { useToast } from "@/hooks/use-toast"
 
 interface JobExpense {
   id: string
-  job_number: string
   bill_number: string
   company_id: string
   city: string
@@ -21,7 +20,7 @@ interface JobExpense {
   company: {
     name: string
     location: string | null
-  }
+  } | null
 }
 
 interface ViewJobExpenseDialogProps {
@@ -98,11 +97,6 @@ export function ViewJobExpenseDialog({ open, onOpenChange, jobExpenseId }: ViewJ
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="text-muted-foreground">Job Number</Label>
-              <p className="font-medium">{jobExpense.job_number}</p>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-muted-foreground">Bill Number</Label>
               <p className="font-medium">{jobExpense.bill_number}</p>
             </div>
 
@@ -115,7 +109,7 @@ export function ViewJobExpenseDialog({ open, onOpenChange, jobExpenseId }: ViewJ
 
             <div className="space-y-2">
               <Label className="text-muted-foreground">Company</Label>
-              <p className="font-medium">{jobExpense.company.name}</p>
+              <p className="font-medium">{jobExpense.company?.name || "Not assigned"}</p>
             </div>
 
             <div className="space-y-2">

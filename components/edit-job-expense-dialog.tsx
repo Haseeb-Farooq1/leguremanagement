@@ -25,7 +25,6 @@ interface EditJobExpenseDialogProps {
 
 export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpenseId, companies }: EditJobExpenseDialogProps) {
   const [loading, setLoading] = useState(false)
-  const [jobNumber, setJobNumber] = useState("")
   const [billNumber, setBillNumber] = useState("")
   const [city, setCity] = useState("KAR")
   const [totalExpenses, setTotalExpenses] = useState("")
@@ -48,7 +47,6 @@ export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpense
 
       if (error) throw error
 
-      setJobNumber(data.job_number)
       setBillNumber(data.bill_number)
       setCity(data.city)
       setTotalExpenses(data.total_expenses.toString())
@@ -65,7 +63,7 @@ export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpense
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!jobNumber || !billNumber || !totalExpenses) {
+    if (!billNumber || !totalExpenses) {
       toast({
         title: "Error",
         description: "Please fill in all required fields",
@@ -90,7 +88,7 @@ export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpense
       const { error } = await supabase
         .from("job_expenses")
         .update({
-          job_number: jobNumber,
+          job_number: billNumber,
           bill_number: billNumber,
           city: city,
           total_expenses: expensesNum,
@@ -102,7 +100,7 @@ export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpense
         if (error.code === '23505') { // Unique constraint violation
           toast({
             title: "Error",
-            description: "A job expense with this bill number and city already exists",
+            description: "A job expense with this job number and city already exists",
             variant: "destructive",
           })
         } else {
@@ -138,23 +136,12 @@ export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpense
         <form onSubmit={handleSubmit}>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="jobNumber">Job Number *</Label>
-              <Input
-                id="jobNumber"
-                value={jobNumber}
-                onChange={(e) => setJobNumber(e.target.value)}
-                placeholder="Enter job number"
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="billNumber">Bill Number *</Label>
+              <Label htmlFor="billNumber">Job Number *</Label>
               <Input
                 id="billNumber"
                 value={billNumber}
                 onChange={(e) => setBillNumber(e.target.value)}
-                placeholder="Enter bill number"
+                placeholder="Enter job number"
                 required
               />
             </div>
@@ -167,7 +154,7 @@ export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpense
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="KAR">Karachi (KAR)</SelectItem>
-                  <SelectItem value="LAH">Lahore (LAH)</SelectItem>
+                  <SelectItem value="LHR">Lahore (LHR)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
