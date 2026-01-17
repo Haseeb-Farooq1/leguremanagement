@@ -76,6 +76,15 @@ export default function HomePage() {
 
   // Check if user is admin based on email
   const isAdmin = user && (user.email === "haseebf793@gmail.com" || user.email === "whitewayint@hotmail.com")
+  
+  // Job expense users should be redirected to job-expenses page
+  const jobExpenseUsers = ["user2@whiteway.com", "userkar@whiteway.com", "userlah@whiteway.com"]
+  
+  useEffect(() => {
+    if (!authLoading && user && jobExpenseUsers.includes(user.email || "")) {
+      router.push("/job-expenses")
+    }
+  }, [user, authLoading, router])
 
   const fetchPendingBills = useCallback(async () => {
     try {
