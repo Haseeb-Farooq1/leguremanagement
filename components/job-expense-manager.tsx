@@ -181,9 +181,8 @@ export function JobExpenseManager() {
   const filteredJobExpenses = jobExpenses.filter(expense => {
     const matchesCompany = !selectedCompany || expense.company_id === selectedCompany.id
     const matchesSearch = 
-      expense.job_number.toLowerCase().includes(jobSearchQuery.toLowerCase()) ||
       expense.bill_number.toLowerCase().includes(jobSearchQuery.toLowerCase()) ||
-      expense.company.name.toLowerCase().includes(jobSearchQuery.toLowerCase())
+      (expense.company?.name || "").toLowerCase().includes(jobSearchQuery.toLowerCase())
     return matchesCompany && matchesSearch
   })
 
