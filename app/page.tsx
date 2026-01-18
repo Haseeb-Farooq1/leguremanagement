@@ -1709,11 +1709,11 @@ export default function HomePage() {
                           </div>
                           <div className="flex items-center gap-2">
                             <div className="bg-red-50 border-2 border-red-200 rounded px-2 py-1" style={{width: '100px'}}>
-                              <div className="text-xs text-red-600 font-semibold text-center">Rs {bill.total_amount.toFixed(2)}</div>
+                              <div className="text-xs text-red-600 font-semibold text-center">Rs {bill.total_amount.toLocaleString()}</div>
                             </div>
                             {hasJobExpense ? (
                               <div className="bg-orange-50 border-2 border-orange-200 rounded px-2 py-1" style={{width: '100px'}}>
-                                <div className="text-xs text-orange-600 font-semibold text-center">Rs {jobExpense.toFixed(2)}</div>
+                                <div className="text-xs text-orange-600 font-semibold text-center">Rs {jobExpense.toLocaleString()}</div>
                               </div>
                             ) : (
                               <div className="bg-gray-50 border-2 border-gray-200 rounded px-2 py-1" style={{width: '100px'}}>
@@ -1723,7 +1723,7 @@ export default function HomePage() {
                             {hasJobExpense ? (
                               <div className={`${difference >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} border-2 rounded px-2 py-1`} style={{width: '100px'}}>
                                 <div className={`text-xs font-semibold text-center ${difference >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                  Rs {Math.abs(difference).toFixed(2)}
+                                  Rs {Math.abs(difference).toLocaleString()}
                                 </div>
                               </div>
                             ) : (
@@ -1857,11 +1857,11 @@ export default function HomePage() {
                           </div>
                           <div className="flex items-center gap-2">
                             <div className="bg-red-50 border-2 border-red-200 rounded px-2 py-1" style={{width: '100px'}}>
-                              <div className="text-xs text-red-600 font-semibold text-center">Rs {bill.total_amount.toFixed(2)}</div>
+                              <div className="text-xs text-red-600 font-semibold text-center">Rs {bill.total_amount.toLocaleString()}</div>
                             </div>
                             {hasJobExpense ? (
                               <div className="bg-orange-50 border-2 border-orange-200 rounded px-2 py-1" style={{width: '100px'}}>
-                                <div className="text-xs text-orange-600 font-semibold text-center">Rs {jobExpense.toFixed(2)}</div>
+                                <div className="text-xs text-orange-600 font-semibold text-center">Rs {jobExpense.toLocaleString()}</div>
                               </div>
                             ) : (
                               <div className="bg-gray-50 border-2 border-gray-200 rounded px-2 py-1" style={{width: '100px'}}>
@@ -1871,7 +1871,7 @@ export default function HomePage() {
                             {hasJobExpense ? (
                               <div className={`${difference >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} border-2 rounded px-2 py-1`} style={{width: '100px'}}>
                                 <div className={`text-xs font-semibold text-center ${difference >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                  Rs {Math.abs(difference).toFixed(2)}
+                                  Rs {Math.abs(difference).toLocaleString()}
                                 </div>
                               </div>
                             ) : (
@@ -1931,11 +1931,11 @@ export default function HomePage() {
                           </div>
                           <div className="flex items-center gap-2">
                             <div className="bg-red-50 border-2 border-red-200 rounded px-2 py-1" style={{width: '100px'}}>
-                              <div className="text-xs text-red-600 font-semibold text-center">Rs {bill.total_amount.toFixed(2)}</div>
+                              <div className="text-xs text-red-600 font-semibold text-center">Rs {bill.total_amount.toLocaleString()}</div>
                             </div>
                             {hasJobExpense ? (
                               <div className="bg-orange-50 border-2 border-orange-200 rounded px-2 py-1" style={{width: '100px'}}>
-                                <div className="text-xs text-orange-600 font-semibold text-center">Rs {jobExpense.toFixed(2)}</div>
+                                <div className="text-xs text-orange-600 font-semibold text-center">Rs {jobExpense.toLocaleString()}</div>
                               </div>
                             ) : (
                               <div className="bg-gray-50 border-2 border-gray-200 rounded px-2 py-1" style={{width: '100px'}}>
@@ -1945,7 +1945,7 @@ export default function HomePage() {
                             {hasJobExpense ? (
                               <div className={`${difference >= 0 ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'} border-2 rounded px-2 py-1`} style={{width: '100px'}}>
                                 <div className={`text-xs font-semibold text-center ${difference >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                  Rs {Math.abs(difference).toFixed(2)}
+                                  Rs {Math.abs(difference).toLocaleString()}
                                 </div>
                               </div>
                             ) : (

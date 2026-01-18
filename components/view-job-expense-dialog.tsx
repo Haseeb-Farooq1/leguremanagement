@@ -13,6 +13,8 @@ interface JobExpense {
   company_id: string
   city: string
   total_expenses: number
+  duty_and_taxes: number | null
+  job_card: number
   status: string
   created_at: string
   updated_at: string
@@ -113,8 +115,24 @@ export function ViewJobExpenseDialog({ open, onOpenChange, jobExpenseId }: ViewJ
             </div>
 
             <div className="space-y-2">
+              <Label className="text-muted-foreground">Duty and Taxes</Label>
+              <p className="font-medium text-lg">
+                {jobExpense.duty_and_taxes !== null 
+                  ? `Rs ${jobExpense.duty_and_taxes.toLocaleString()}` 
+                  : '-'}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-muted-foreground">Job Card</Label>
+              <p className="font-medium text-lg">Rs {jobExpense.job_card.toLocaleString()}</p>
+            </div>
+
+            <div className="space-y-2 col-span-2">
               <Label className="text-muted-foreground">Total Expenses</Label>
-              <p className="font-medium text-lg">Rs {jobExpense.total_expenses.toLocaleString()}</p>
+              <p className="font-medium text-xl text-blue-600">
+                Rs {((jobExpense.duty_and_taxes || 0) + jobExpense.job_card).toLocaleString()}
+              </p>
             </div>
 
             <div className="space-y-2">

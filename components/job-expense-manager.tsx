@@ -35,6 +35,8 @@ interface JobExpense {
   company_id: string
   city: string
   total_expenses: number
+  duty_and_taxes: number | null
+  job_card: number
   status: string
   created_at: string
   updated_at: string
@@ -308,6 +310,8 @@ export function JobExpenseManager() {
                   <TableHead>Job Number</TableHead>
                   <TableHead>City</TableHead>
                   <TableHead>Company</TableHead>
+                  <TableHead className="text-right">Duty and Taxes</TableHead>
+                  <TableHead className="text-right">Job Card</TableHead>
                   <TableHead className="text-right">Total Expenses</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -315,56 +319,68 @@ export function JobExpenseManager() {
               <TableBody>
                 {filteredJobExpenses.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                       No job expenses found
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredJobExpenses.map((expense) => (
-                    <TableRow key={expense.id}>
-                      <TableCell className="font-medium">{expense.bill_number}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{expense.city}</Badge>
-                      </TableCell>
-                      <TableCell>{expense.company?.name || "-"}</TableCell>
-                      <TableCell className="text-right font-medium">
-                        Rs {expense.total_expenses.toLocaleString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setViewJobExpenseId(expense.id)
-                              setShowViewDialog(true)
-                            }}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setEditJobExpenseId(expense.id)
-                              setShowEditDialog(true)
-                            }}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          {isAdmin && (
+                  filteredJobExpenses.map((expense) => {
+                    const dutyAndTaxes = expense.duty_and_taxes || 0
+                    const jobCard = expense.job_card || 0
+                    const totalExpenses = dutyAndTaxes + jobCard
+                    
+                    return (
+                      <TableRow key={expense.id}>
+                        <TableCell className="font-medium">{expense.bill_number}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{expense.city}</Badge>
+                        </TableCell>
+                        <TableCell>{expense.company?.name || "-"}</TableCell>
+                        <TableCell className="text-right font-medium">
+                          {expense.duty_and_taxes !== null ? `Rs ${dutyAndTaxes.toLocaleString()}` : '-'}
+                        </TableCell>
+                        <TableCell className="text-right font-medium">
+                          Rs {jobCard.toLocaleString()}
+                        </TableCell>
+                        <TableCell className="text-right font-medium">
+                          Rs {totalExpenses.toLocaleString()}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleDelete(expense.id)}
+                              onClick={() => {
+                                setViewJobExpenseId(expense.id)
+                                setShowViewDialog(true)
+                              }}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Eye className="h-4 w-4" />
                             </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditJobExpenseId(expense.id)
+                                setShowEditDialog(true)
+                              }}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            {isAdmin && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDelete(expense.id)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
                 )}
               </TableBody>
             </Table>

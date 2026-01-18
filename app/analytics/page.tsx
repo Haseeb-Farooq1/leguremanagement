@@ -91,6 +91,8 @@ interface JobExpense {
   bill_number: string
   city: string
   total_expenses: number
+  duty_and_taxes: number | null
+  job_card: number
 }
 
 interface Company {
@@ -108,10 +110,10 @@ interface ProfitMarginData {
   city: string
   billAmount: number
   jobExpense: number
+  dutyAndTaxes: number
+  jobCard: number
   gdFiling: number
   salesTax: number
-  customDuty: number
-  praDuty: number
   pswFee: number
   netProfit: number
   profitMargin: number
@@ -190,7 +192,7 @@ export default function AnalyticsPage() {
     try {
       const { data, error } = await supabase
         .from("job_expenses")
-        .select("id, bill_number, city, total_expenses")
+        .select("id, bill_number, city, total_expenses, duty_and_taxes, job_card")
       
       if (error) throw error
       setJobExpenses(data || [])
@@ -369,7 +371,11 @@ export default function AnalyticsPage() {
       const jobExpenseRecord = jobExpenses.find(je => 
         je.bill_number === bill.bill_no && je.city.toLowerCase() === bill.city.toLowerCase()
       )
-      const jobExpense = jobExpenseRecord?.total_expenses || 0
+      
+      // Get duty and taxes, job card breakdown
+      const dutyAndTaxes = jobExpenseRecord?.duty_and_taxes || 0
+      const jobCard = jobExpenseRecord?.job_card || 0
+      const jobExpense = dutyAndTaxes + jobCard
       
       // Find company to get GD filing rate
       const company = companies.find(c => c.id === bill.company_id)
@@ -384,24 +390,14 @@ export default function AnalyticsPage() {
       )
       const salesTax = salesTaxExpense?.paid_by_us || 0
       
-      // Extract custom duty, PRA duty, and PSW fee from bill expenses (only if paid by us)
-      const customDutyExpense = bill.bill_expenses.find(exp => 
-        exp.expense_type.toLowerCase().includes('custom') && exp.expense_type.toLowerCase().includes('duty')
-      )
-      const customDuty = customDutyExpense?.paid_by_us || 0
-      
-      const praDutyExpense = bill.bill_expenses.find(exp => 
-        exp.expense_type.toLowerCase().includes('pra') && exp.expense_type.toLowerCase().includes('duty')
-      )
-      const praDuty = praDutyExpense?.paid_by_us || 0
-      
+      // Extract PSW fee from bill expenses (only if paid by us)
       const pswFeeExpense = bill.bill_expenses.find(exp => 
         exp.expense_type.toLowerCase().includes('psw') && exp.expense_type.toLowerCase().includes('fee')
       )
       const pswFee = pswFeeExpense?.paid_by_us || 0
       
-      // Calculate net profit: Bill Amount - Job Expense - GD Filing - Sales Tax - Custom Duty - PRA Duty - PSW Fee
-      const netProfit = billAmount - jobExpense - gdFiling - salesTax - customDuty - praDuty - pswFee
+      // Calculate net profit: Bill Amount - Job Expenses (duty and taxes + job card) - GD Filing - Sales Tax - PSW Fee
+      const netProfit = billAmount - jobExpense - gdFiling - salesTax - pswFee
       
       // Calculate profit margin percentage
       const profitMargin = billAmount > 0 ? (netProfit / billAmount) * 100 : 0
@@ -412,10 +408,10 @@ export default function AnalyticsPage() {
         city: bill.city,
         billAmount,
         jobExpense,
+        dutyAndTaxes,
+        jobCard,
         gdFiling,
         salesTax,
-        customDuty,
-        praDuty,
         pswFee,
         netProfit,
         profitMargin
@@ -429,10 +425,10 @@ export default function AnalyticsPage() {
       return {
         totalBillAmount: 0,
         totalJobExpenses: 0,
+        totalDutyAndTaxes: 0,
+        totalJobCard: 0,
         totalGDFiling: 0,
         totalSalesTax: 0,
-        totalCustomDuty: 0,
-        totalPraDuty: 0,
         totalPswFee: 0,
         totalNetProfit: 0,
         averageProfitMargin: 0,
@@ -442,10 +438,10 @@ export default function AnalyticsPage() {
     
     const totalBillAmount = profitMarginData.reduce((sum, d) => sum + d.billAmount, 0)
     const totalJobExpenses = profitMarginData.reduce((sum, d) => sum + d.jobExpense, 0)
+    const totalDutyAndTaxes = profitMarginData.reduce((sum, d) => sum + d.dutyAndTaxes, 0)
+    const totalJobCard = profitMarginData.reduce((sum, d) => sum + d.jobCard, 0)
     const totalGDFiling = profitMarginData.reduce((sum, d) => sum + d.gdFiling, 0)
     const totalSalesTax = profitMarginData.reduce((sum, d) => sum + d.salesTax, 0)
-    const totalCustomDuty = profitMarginData.reduce((sum, d) => sum + d.customDuty, 0)
-    const totalPraDuty = profitMarginData.reduce((sum, d) => sum + d.praDuty, 0)
     const totalPswFee = profitMarginData.reduce((sum, d) => sum + d.pswFee, 0)
     const totalNetProfit = profitMarginData.reduce((sum, d) => sum + d.netProfit, 0)
     const averageProfitMargin = profitMarginData.reduce((sum, d) => sum + d.profitMargin, 0) / profitMarginData.length
@@ -453,10 +449,10 @@ export default function AnalyticsPage() {
     return {
       totalBillAmount,
       totalJobExpenses,
+      totalDutyAndTaxes,
+      totalJobCard,
       totalGDFiling,
       totalSalesTax,
-      totalCustomDuty,
-      totalPraDuty,
       totalPswFee,
       totalNetProfit,
       averageProfitMargin,
@@ -1182,6 +1178,7 @@ export default function AnalyticsPage() {
                     <CardContent className="pt-6">
                       <div className="text-sm font-medium mb-1">Job Expenses</div>
                       <div className="text-2xl font-bold">PKR {profitSummary.totalJobExpenses.toLocaleString()}</div>
+                      <div className="text-xs mt-1 opacity-90">Duty & Taxes: {profitSummary.totalDutyAndTaxes.toLocaleString()} | Job Card: {profitSummary.totalJobCard.toLocaleString()}</div>
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -1200,24 +1197,6 @@ export default function AnalyticsPage() {
                     <CardContent className="pt-6">
                       <div className="text-sm font-medium mb-1">Sales Tax</div>
                       <div className="text-2xl font-bold">PKR {profitSummary.totalSalesTax.toLocaleString()}</div>
-                    </CardContent>
-                  </Card>
-                </motion.div>
-                
-                <motion.div variants={itemVariants}>
-                  <Card className="bg-gradient-to-br from-indigo-500 to-indigo-600 text-white">
-                    <CardContent className="pt-6">
-                      <div className="text-sm font-medium mb-1">Custom Duty</div>
-                      <div className="text-2xl font-bold">PKR {profitSummary.totalCustomDuty.toLocaleString()}</div>
-                    </CardContent>
-                  </Card>
-                </motion.div>
-                
-                <motion.div variants={itemVariants}>
-                  <Card className="bg-gradient-to-br from-cyan-500 to-cyan-600 text-white">
-                    <CardContent className="pt-6">
-                      <div className="text-sm font-medium mb-1">PRA Duty</div>
-                      <div className="text-2xl font-bold">PKR {profitSummary.totalPraDuty.toLocaleString()}</div>
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -1255,7 +1234,7 @@ export default function AnalyticsPage() {
                 <CardHeader>
                   <CardTitle>Bill-wise Profit Analysis</CardTitle>
                   <CardDescription>
-                    Showing {profitMarginData.length} bills | Formula: Net Profit = Bill Amount - Job Expenses - GD Filing - Sales Tax - Custom Duty - PRA Duty - PSW Fee
+                    Showing {profitMarginData.length} bills | Formula: Net Profit = Bill Amount - Job Expenses (sum of job card and duty and taxes already shown) - GD Filing - Sales Tax - PSW Fee
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -1273,11 +1252,11 @@ export default function AnalyticsPage() {
                             <th className="px-4 py-3 text-left font-semibold">Company</th>
                             <th className="px-4 py-3 text-left font-semibold">City</th>
                             <th className="px-4 py-3 text-right font-semibold text-blue-600">Bill Amount</th>
-                            <th className="px-4 py-3 text-right font-semibold text-orange-600">Job Expenses</th>
+                            <th className="px-4 py-3 text-right font-semibold text-orange-600">Duty & Taxes</th>
+                            <th className="px-4 py-3 text-right font-semibold text-orange-600">Job Card</th>
+                            <th className="px-4 py-3 text-right font-semibold text-orange-600">Total Job Exp</th>
                             <th className="px-4 py-3 text-right font-semibold text-purple-600">GD Filing</th>
                             <th className="px-4 py-3 text-right font-semibold text-pink-600">Sales Tax</th>
-                            <th className="px-4 py-3 text-right font-semibold text-indigo-600">Custom Duty</th>
-                            <th className="px-4 py-3 text-right font-semibold text-cyan-600">PRA Duty</th>
                             <th className="px-4 py-3 text-right font-semibold text-amber-600">PSW Fee</th>
                             <th className="px-4 py-3 text-right font-semibold text-green-600">Net Profit</th>
                             <th className="px-4 py-3 text-right font-semibold text-teal-600">Margin %</th>
@@ -1295,6 +1274,12 @@ export default function AnalyticsPage() {
                                 PKR {row.billAmount.toLocaleString()}
                               </td>
                               <td className="px-4 py-3 text-right text-orange-600">
+                                PKR {row.dutyAndTaxes.toLocaleString()}
+                              </td>
+                              <td className="px-4 py-3 text-right text-orange-600">
+                                PKR {row.jobCard.toLocaleString()}
+                              </td>
+                              <td className="px-4 py-3 text-right text-orange-600 font-semibold">
                                 PKR {row.jobExpense.toLocaleString()}
                               </td>
                               <td className="px-4 py-3 text-right text-purple-600">
@@ -1302,12 +1287,6 @@ export default function AnalyticsPage() {
                               </td>
                               <td className="px-4 py-3 text-right text-pink-600">
                                 PKR {row.salesTax.toLocaleString()}
-                              </td>
-                              <td className="px-4 py-3 text-right text-indigo-600">
-                                PKR {row.customDuty.toLocaleString()}
-                              </td>
-                              <td className="px-4 py-3 text-right text-cyan-600">
-                                PKR {row.praDuty.toLocaleString()}
                               </td>
                               <td className="px-4 py-3 text-right text-amber-600">
                                 PKR {row.pswFee.toLocaleString()}
@@ -1325,11 +1304,11 @@ export default function AnalyticsPage() {
                           <tr>
                             <td colSpan={3} className="px-4 py-3">TOTAL ({profitSummary.billCount} bills)</td>
                             <td className="px-4 py-3 text-right text-blue-600">PKR {profitSummary.totalBillAmount.toLocaleString()}</td>
+                            <td className="px-4 py-3 text-right text-orange-600">PKR {profitSummary.totalDutyAndTaxes.toLocaleString()}</td>
+                            <td className="px-4 py-3 text-right text-orange-600">PKR {profitSummary.totalJobCard.toLocaleString()}</td>
                             <td className="px-4 py-3 text-right text-orange-600">PKR {profitSummary.totalJobExpenses.toLocaleString()}</td>
                             <td className="px-4 py-3 text-right text-purple-600">PKR {profitSummary.totalGDFiling.toLocaleString()}</td>
                             <td className="px-4 py-3 text-right text-pink-600">PKR {profitSummary.totalSalesTax.toLocaleString()}</td>
-                            <td className="px-4 py-3 text-right text-indigo-600">PKR {profitSummary.totalCustomDuty.toLocaleString()}</td>
-                            <td className="px-4 py-3 text-right text-cyan-600">PKR {profitSummary.totalPraDuty.toLocaleString()}</td>
                             <td className="px-4 py-3 text-right text-amber-600">PKR {profitSummary.totalPswFee.toLocaleString()}</td>
                             <td className={`px-4 py-3 text-right ${profitSummary.totalNetProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                               PKR {profitSummary.totalNetProfit.toLocaleString()}

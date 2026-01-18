@@ -27,7 +27,8 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
   const [loading, setLoading] = useState(false)
   const [jobNumber, setJobNumber] = useState("")
   const [city, setCity] = useState("KAR")
-  const [totalExpenses, setTotalExpenses] = useState("")
+  const [dutyAndTaxes, setDutyAndTaxes] = useState("")
+  const [jobCard, setJobCard] = useState("")
   const { toast } = useToast()
   const { user } = useAuth()
   const supabase = createClient()
@@ -35,20 +36,31 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!jobNumber || !totalExpenses) {
+    if (!jobNumber) {
       toast({
         title: "Error",
-        description: "Please fill in all required fields",
+        description: "Please fill in job number",
         variant: "destructive",
       })
       return
     }
 
-    const expensesNum = parseFloat(totalExpenses)
-    if (isNaN(expensesNum) || expensesNum < 0) {
+    const dutyAndTaxesNum = dutyAndTaxes ? parseFloat(dutyAndTaxes) : null
+    const jobCardNum = jobCard ? parseFloat(jobCard) : 0
+    
+    if (dutyAndTaxes && (isNaN(dutyAndTaxesNum!) || dutyAndTaxesNum! < 0)) {
       toast({
         title: "Error",
-        description: "Please enter a valid expense amount",
+        description: "Please enter a valid duty and taxes amount",
+        variant: "destructive",
+      })
+      return
+    }
+    
+    if (jobCard && (isNaN(jobCardNum) || jobCardNum < 0)) {
+      toast({
+        title: "Error",
+        description: "Please enter a valid job card amount",
         variant: "destructive",
       })
       return
@@ -57,6 +69,8 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
     setLoading(true)
 
     try {
+      const totalExpenses = (dutyAndTaxesNum || 0) + jobCardNum
+      
       const { error } = await supabase
         .from("job_expenses")
         .insert({
@@ -64,7 +78,9 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
           bill_number: jobNumber,
           company_id: null,
           city: city,
-          total_expenses: expensesNum,
+          duty_and_taxes: dutyAndTaxesNum,
+          job_card: jobCardNum,
+          total_expenses: totalExpenses,
           status: "draft",
           created_by: user?.email || null,
         })
@@ -90,7 +106,8 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
       // Reset form
       setJobNumber("")
       setCity("KAR")
-      setTotalExpenses("")
+      setDutyAndTaxes("")
+      setJobCard("")
 
       onSuccess()
     } catch (error: any) {
@@ -138,17 +155,37 @@ export function CreateJobExpenseDialog({ open, onOpenChange, onSuccess, companie
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="totalExpenses">Total Expenses (Rs) *</Label>
+              <Label htmlFor="dutyAndTaxes">Duty and Taxes (Rs)</Label>
               <Input
-                id="totalExpenses"
+                id="dutyAndTaxes"
                 type="number"
                 step="0.01"
-                value={totalExpenses}
-                onChange={(e) => setTotalExpenses(e.target.value)}
-                placeholder="0.00"
-                required
+                value={dutyAndTaxes}
+                onChange={(e) => setDutyAndTaxes(e.target.value)}
+                placeholder="0.00 (optional)"
               />
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="jobCard">Job Card (Rs)</Label>
+              <Input
+                id="jobCard"
+                type="number"
+                step="0.01"
+                value={jobCard}
+                onChange={(e) => setJobCard(e.target.value)}
+                placeholder="0.00"
+              />
+            </div>
+            
+            {(dutyAndTaxes || jobCard) && (
+              <div className="p-3 bg-blue-50 rounded-lg">
+                <Label className="text-sm text-blue-900">Total Expenses</Label>
+                <p className="text-lg font-bold text-blue-900">
+                  Rs {((parseFloat(dutyAndTaxes) || 0) + (parseFloat(jobCard) || 0)).toLocaleString()}
+                </p>
+              </div>
+            )}
           </div>
 
           <DialogFooter>
