@@ -86,6 +86,12 @@ interface CompanyRevenue {
   revenue: number
 }
 
+interface CompanyCityBills {
+  company: string
+  khrBills: number
+  lhrBills: number
+}
+
 interface JobExpense {
   id: string
   bill_number: string
@@ -339,6 +345,39 @@ export default function AnalyticsPage() {
       percentage: total > 0 ? Math.round((data.revenue / total) * 100) : 0,
       billCount: data.count
     }))
+  }, [filteredBills])
+
+  // Calculate company bills by city
+  const companyCityBills = useMemo((): CompanyCityBills[] => {
+    const billsByCompanyCity: { [key: string]: { khr: number; lhr: number } } = {}
+
+    filteredBills.forEach((bill) => {
+      const company = (bill.company as any)?.name || "Unknown"
+      const city = bill.city?.toUpperCase() || "UNKNOWN"
+      
+      if (!billsByCompanyCity[company]) {
+        billsByCompanyCity[company] = { khr: 0, lhr: 0 }
+      }
+      
+      if (city === "KAR" || city === "KHR") {
+        billsByCompanyCity[company].khr += 1
+      } else if (city === "LHR") {
+        billsByCompanyCity[company].lhr += 1
+      }
+    })
+
+    return Object.entries(billsByCompanyCity)
+      .map(([company, bills]) => ({
+        company,
+        khrBills: bills.khr,
+        lhrBills: bills.lhr
+      }))
+      .filter(item => item.khrBills > 0 || item.lhrBills > 0)
+      .sort((a, b) => {
+        const totalA = a.khrBills + a.lhrBills
+        const totalB = b.khrBills + b.lhrBills
+        return totalB - totalA
+      })
   }, [filteredBills])
 
   // Calculate top companies by revenue
@@ -886,93 +925,155 @@ export default function AnalyticsPage() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.3 }}
             >
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <Card className="shadow-lg">
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <PieChartIcon className="h-5 w-5" />
+                        Revenue by City
+                      </CardTitle>
+                      <CardDescription>Distribution across locations</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {cityRevenue.length === 0 ? (
+                        <div className="text-center py-12">
+                          <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                          <p className="text-gray-600">No city data available</p>
+                        </div>
+                      ) : (
+                        <ResponsiveContainer width="100%" height={350}>
+                          <PieChart>
+                            <Pie
+                              data={cityRevenue}
+                              cx="50%"
+                              cy="50%"
+                              labelLine={false}
+                              label={({ city, percentage }) => `${city}: ${percentage}%`}
+                              outerRadius={120}
+                              fill="#8884d8"
+                              dataKey="revenue"
+                            >
+                              {cityRevenue.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                              ))}
+                            </Pie>
+                            <Tooltip 
+                              formatter={(value: number) => `PKR ${value.toLocaleString()}`}
+                              contentStyle={{ backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1px solid #ccc' }}
+                            />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  <Card className="shadow-elevated card-hover-effect bg-white">
+                    <CardHeader>
+                      <CardTitle>City Performance</CardTitle>
+                      <CardDescription>Detailed breakdown by location</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {cityRevenue.length === 0 ? (
+                        <div className="text-center py-12">
+                          <p className="text-gray-600">No data to display</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {cityRevenue.map((item, index) => (
+                            <motion.div
+                              key={item.city}
+                              initial={{ opacity: 0, x: -20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: index * 0.1 }}
+                              className="space-y-2"
+                            >
+                              <div className="flex justify-between items-center">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">{item.city}</span>
+                                  <Badge variant="secondary" className="text-xs">
+                                    {item.billCount} {item.billCount === 1 ? 'bill' : 'bills'}
+                                  </Badge>
+                                </div>
+                                <span className="text-sm text-gray-600">
+                                  PKR {item.revenue.toLocaleString()}
+                                </span>
+                              </div>
+                              <div className="w-full bg-gray-200 rounded-full h-2">
+                                <motion.div
+                                  initial={{ width: 0 }}
+                                  animate={{ width: `${item.percentage}%` }}
+                                  transition={{ duration: 1, delay: index * 0.1 }}
+                                  className="h-2 rounded-full"
+                                  style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                                />
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                {item.percentage}% of total revenue
+                              </div>
+                            </motion.div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* Company City Breakdown */}
                 <Card className="shadow-lg">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                      <PieChartIcon className="h-5 w-5" />
-                      Revenue by City
+                      <BarChart3 className="h-5 w-5" />
+                      Company Distribution by City
                     </CardTitle>
-                    <CardDescription>Distribution across locations</CardDescription>
+                    <CardDescription>Bills count in KHR and LHR for each company</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    {cityRevenue.length === 0 ? (
+                    {companyCityBills.length === 0 ? (
                       <div className="text-center py-12">
                         <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                        <p className="text-gray-600">No city data available</p>
+                        <p className="text-gray-600">No company data available</p>
                       </div>
                     ) : (
-                      <ResponsiveContainer width="100%" height={350}>
-                        <PieChart>
-                          <Pie
-                            data={cityRevenue}
-                            cx="50%"
-                            cy="50%"
-                            labelLine={false}
-                            label={({ city, percentage }) => `${city}: ${percentage}%`}
-                            outerRadius={120}
-                            fill="#8884d8"
-                            dataKey="revenue"
-                          >
-                            {cityRevenue.map((entry, index) => (
-                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b">
+                              <th className="text-left py-3 px-4 font-semibold">Company</th>
+                              <th className="text-center py-3 px-4 font-semibold">Bills in KHR</th>
+                              <th className="text-center py-3 px-4 font-semibold">Bills in LHR</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {companyCityBills.map((item, index) => (
+                              <motion.tr
+                                key={item.company}
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: index * 0.05 }}
+                                className="border-b hover:bg-gray-50"
+                              >
+                                <td className="py-3 px-4 font-medium">{item.company}</td>
+                                <td className="text-center py-3 px-4">
+                                  <Badge 
+                                    variant={item.khrBills > 0 ? "default" : "outline"}
+                                    className={item.khrBills > 0 ? "bg-emerald-500 hover:bg-emerald-600" : ""}
+                                  >
+                                    {item.khrBills}
+                                  </Badge>
+                                </td>
+                                <td className="text-center py-3 px-4">
+                                  <Badge 
+                                    variant={item.lhrBills > 0 ? "default" : "outline"}
+                                    className={item.lhrBills > 0 ? "bg-blue-500 hover:bg-blue-600" : ""}
+                                  >
+                                    {item.lhrBills}
+                                  </Badge>
+                                </td>
+                              </motion.tr>
                             ))}
-                          </Pie>
-                          <Tooltip 
-                            formatter={(value: number) => `PKR ${value.toLocaleString()}`}
-                            contentStyle={{ backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1px solid #ccc' }}
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    )}
-                  </CardContent>
-                </Card>
-
-                <Card className="shadow-elevated card-hover-effect bg-white">
-                  <CardHeader>
-                    <CardTitle>City Performance</CardTitle>
-                    <CardDescription>Detailed breakdown by location</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {cityRevenue.length === 0 ? (
-                      <div className="text-center py-12">
-                        <p className="text-gray-600">No data to display</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        {cityRevenue.map((item, index) => (
-                          <motion.div
-                            key={item.city}
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: index * 0.1 }}
-                            className="space-y-2"
-                          >
-                            <div className="flex justify-between items-center">
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium">{item.city}</span>
-                                <Badge variant="secondary" className="text-xs">
-                                  {item.billCount} {item.billCount === 1 ? 'bill' : 'bills'}
-                                </Badge>
-                              </div>
-                              <span className="text-sm text-gray-600">
-                                PKR {item.revenue.toLocaleString()}
-                              </span>
-                            </div>
-                            <div className="w-full bg-gray-200 rounded-full h-2">
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${item.percentage}%` }}
-                                transition={{ duration: 1, delay: index * 0.1 }}
-                                className="h-2 rounded-full"
-                                style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                              />
-                            </div>
-                            <div className="text-xs text-gray-500">
-                              {item.percentage}% of total revenue
-                            </div>
-                          </motion.div>
-                        ))}
+                          </tbody>
+                        </table>
                       </div>
                     )}
                   </CardContent>
