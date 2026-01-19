@@ -74,8 +74,17 @@ export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpense
       return
     }
 
+    if (!jobCard) {
+      toast({
+        title: "Error",
+        description: "Please fill in job card amount",
+        variant: "destructive",
+      })
+      return
+    }
+
     const dutyAndTaxesNum = dutyAndTaxes ? parseFloat(dutyAndTaxes) : null
-    const jobCardNum = jobCard ? parseFloat(jobCard) : 0
+    const jobCardNum = parseFloat(jobCard)
     
     if (dutyAndTaxes && (isNaN(dutyAndTaxesNum!) || dutyAndTaxesNum! < 0)) {
       toast({
@@ -100,11 +109,25 @@ export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpense
     try {
       const totalExpenses = (dutyAndTaxesNum || 0) + jobCardNum
       
+      // Find the active bill with this bill number and city to get the company
+      const { data: activeBill, error: billError } = await supabase
+        .from("bills")
+        .select("company_id")
+        .eq("bill_no", billNumber)
+        .eq("city", city)
+        .neq("status", "deleted")
+        .maybeSingle()
+
+      if (billError) {
+        console.error("Error checking for active bill:", billError)
+      }
+      
       const { error } = await supabase
         .from("job_expenses")
         .update({
           job_number: billNumber,
           bill_number: billNumber,
+          company_id: activeBill?.company_id || null,
           city: city,
           duty_and_taxes: dutyAndTaxesNum,
           job_card: jobCardNum,
@@ -189,14 +212,15 @@ export function EditJobExpenseDialog({ open, onOpenChange, onSuccess, jobExpense
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="jobCard">Job Card (Rs)</Label>
+              <Label htmlFor="jobCard">Job Card (Rs) *</Label>
               <Input
                 id="jobCard"
                 type="number"
                 step="0.01"
                 value={jobCard}
                 onChange={(e) => setJobCard(e.target.value)}
-                placeholder="0.00"
+                placeholder="Enter job card amount"
+                required
               />
             </div>
             

@@ -96,12 +96,10 @@ export function JobExpenseManager() {
     try {
       setRefreshing(true)
       
-      const { data, error } = await supabase
+      // Fetch job expenses
+      const { data: jobExpensesData, error } = await supabase
         .from("job_expenses")
-        .select(`
-          *,
-          company:companies(id, name, location)
-        `)
+        .select("*")
         .order("created_at", { ascending: false })
 
       if (error) {
@@ -114,7 +112,35 @@ export function JobExpenseManager() {
         return
       }
 
-      setJobExpenses(data || [])
+      // Fetch active bills to get current company for each job expense
+      const { data: activeBills } = await supabase
+        .from("bills")
+        .select(`
+          bill_no,
+          city,
+          company_id,
+          company:companies(id, name, location)
+        `)
+        .neq("status", "deleted")
+
+      // Create a map of bill_no+city -> company for quick lookup
+      const billCompanyMap = new Map()
+      activeBills?.forEach(bill => {
+        const key = `${bill.bill_no}_${bill.city}`
+        billCompanyMap.set(key, bill.company)
+      })
+
+      // Map job expenses with current active bill's company
+      const enrichedJobExpenses = (jobExpensesData || []).map(expense => {
+        const key = `${expense.bill_number}_${expense.city}`
+        const company = billCompanyMap.get(key) || null
+        return {
+          ...expense,
+          company
+        }
+      })
+
+      setJobExpenses(enrichedJobExpenses)
     } catch (error: any) {
       console.error("Error loading job expenses:", error)
       toast({
