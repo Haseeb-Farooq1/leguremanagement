@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/client"
 import { useAuth } from "@/hooks/use-auth"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
@@ -110,6 +112,22 @@ interface Company {
   sales_tax_lhr: number
 }
 
+interface MonthlyExpense {
+  id: string
+  month: number
+  year: number
+  city: string
+  kar_total_expenses: number
+  lhr_electricity: number
+  lhr_telephone: number
+  lhr_entertainment: number
+  lhr_marketing: number
+  lhr_conveyance: number
+  lhr_salary: number
+  lhr_house: number
+  total_expenses: number
+}
+
 interface ProfitMarginData {
   billNo: string
   companyName: string
@@ -121,6 +139,8 @@ interface ProfitMarginData {
   gdFiling: number
   salesTax: number
   pswFee: number
+  grossProfit: number
+  monthlyExpenses: number
   netProfit: number
   profitMargin: number
 }
@@ -131,10 +151,24 @@ export default function AnalyticsPage() {
   const [bills, setBills] = useState<Bill[]>([])
   const [jobExpenses, setJobExpenses] = useState<JobExpense[]>([])
   const [companies, setCompanies] = useState<Company[]>([])
+  const [monthlyExpenses, setMonthlyExpenses] = useState<MonthlyExpense[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString())
   const [selectedMonth, setSelectedMonth] = useState<string>("all")
   const [viewMode, setViewMode] = useState<"monthly" | "daily">("monthly")
+  const [selectedExpenseMonth, setSelectedExpenseMonth] = useState(new Date().getMonth() + 1)
+  const [selectedExpenseYear, setSelectedExpenseYear] = useState(new Date().getFullYear())
+  const [expenseFormData, setExpenseFormData] = useState({
+    kar_total_expenses: 0,
+    lhr_electricity: 0,
+    lhr_telephone: 0,
+    lhr_entertainment: 0,
+    lhr_marketing: 0,
+    lhr_conveyance: 0,
+    lhr_salary: 0,
+    lhr_house: 0
+  })
+  const [savingExpenses, setSavingExpenses] = useState(false)
   const { user, loading: authLoading } = useAuth()
   const router = useRouter()
   const supabase = createClient()
@@ -154,8 +188,13 @@ export default function AnalyticsPage() {
       fetchApprovedBills()
       fetchJobExpenses()
       fetchCompanies()
+      fetchMonthlyExpenses()
     }
   }, [isAdmin])
+
+  useEffect(() => {
+    loadExpenseData(selectedExpenseMonth, selectedExpenseYear)
+  }, [selectedExpenseMonth, selectedExpenseYear, monthlyExpenses])
 
   const fetchApprovedBills = async () => {
     try {
@@ -217,6 +256,114 @@ export default function AnalyticsPage() {
       setCompanies(data || [])
     } catch (error) {
       console.error("Error fetching companies:", error)
+    }
+  }
+
+  const fetchMonthlyExpenses = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("monthly_expenses")
+        .select("*")
+      
+      if (error) {
+        console.warn("Monthly expenses table may not exist yet:", error.message)
+        setMonthlyExpenses([])
+        return
+      }
+      setMonthlyExpenses(data || [])
+    } catch (error) {
+      console.warn("Error fetching monthly expenses:", error)
+      setMonthlyExpenses([])
+    }
+  }
+
+  const loadExpenseData = (month: number, year: number) => {
+    const karExpense = monthlyExpenses.find(exp => exp.month === month && exp.year === year && exp.city === 'KAR')
+    const lhrExpense = monthlyExpenses.find(exp => exp.month === month && exp.year === year && exp.city === 'LHR')
+    
+    setExpenseFormData({
+      kar_total_expenses: karExpense?.kar_total_expenses || 0,
+      lhr_electricity: lhrExpense?.lhr_electricity || 0,
+      lhr_telephone: lhrExpense?.lhr_telephone || 0,
+      lhr_entertainment: lhrExpense?.lhr_entertainment || 0,
+      lhr_marketing: lhrExpense?.lhr_marketing || 0,
+      lhr_conveyance: lhrExpense?.lhr_conveyance || 0,
+      lhr_salary: lhrExpense?.lhr_salary || 0,
+      lhr_house: lhrExpense?.lhr_house || 0
+    })
+  }
+
+  const saveMonthlyExpenses = async () => {
+    setSavingExpenses(true)
+    try {
+      // Save Karachi expenses
+      const karExpense = monthlyExpenses.find(exp => exp.month === selectedExpenseMonth && exp.year === selectedExpenseYear && exp.city === 'KAR')
+      
+      if (karExpense) {
+        // Update existing
+        const { error } = await supabase
+          .from("monthly_expenses")
+          .update({ kar_total_expenses: expenseFormData.kar_total_expenses })
+          .eq('id', karExpense.id)
+        if (error) throw error
+      } else {
+        // Insert new
+        const { error } = await supabase
+          .from("monthly_expenses")
+          .insert({
+            month: selectedExpenseMonth,
+            year: selectedExpenseYear,
+            city: 'KAR',
+            kar_total_expenses: expenseFormData.kar_total_expenses
+          })
+        if (error) throw error
+      }
+
+      // Save Lahore expenses
+      const lhrExpense = monthlyExpenses.find(exp => exp.month === selectedExpenseMonth && exp.year === selectedExpenseYear && exp.city === 'LHR')
+      
+      if (lhrExpense) {
+        // Update existing
+        const { error } = await supabase
+          .from("monthly_expenses")
+          .update({
+            lhr_electricity: expenseFormData.lhr_electricity,
+            lhr_telephone: expenseFormData.lhr_telephone,
+            lhr_entertainment: expenseFormData.lhr_entertainment,
+            lhr_marketing: expenseFormData.lhr_marketing,
+            lhr_conveyance: expenseFormData.lhr_conveyance,
+            lhr_salary: expenseFormData.lhr_salary,
+            lhr_house: expenseFormData.lhr_house
+          })
+          .eq('id', lhrExpense.id)
+        if (error) throw error
+      } else {
+        // Insert new
+        const { error } = await supabase
+          .from("monthly_expenses")
+          .insert({
+            month: selectedExpenseMonth,
+            year: selectedExpenseYear,
+            city: 'LHR',
+            lhr_electricity: expenseFormData.lhr_electricity,
+            lhr_telephone: expenseFormData.lhr_telephone,
+            lhr_entertainment: expenseFormData.lhr_entertainment,
+            lhr_marketing: expenseFormData.lhr_marketing,
+            lhr_conveyance: expenseFormData.lhr_conveyance,
+            lhr_salary: expenseFormData.lhr_salary,
+            lhr_house: expenseFormData.lhr_house
+          })
+        if (error) throw error
+      }
+
+      // Refresh data
+      await fetchMonthlyExpenses()
+      alert('Monthly expenses saved successfully!')
+    } catch (error) {
+      console.error('Error saving monthly expenses:', error)
+      alert('Error saving monthly expenses. Please try again.')
+    } finally {
+      setSavingExpenses(false)
     }
   }
 
@@ -401,6 +548,17 @@ export default function AnalyticsPage() {
 
   // Calculate profit margins for each bill
   const profitMarginData = useMemo((): ProfitMarginData[] => {
+    // First, calculate bill counts per month/year/city for prorating monthly expenses
+    const billCountsByPeriod: { [key: string]: number } = {}
+    
+    filteredBills.forEach((bill) => {
+      const billDate = new Date(bill.date)
+      const billMonth = billDate.getMonth() + 1
+      const billYear = billDate.getFullYear()
+      const key = `${billMonth}-${billYear}-${bill.city}`
+      billCountsByPeriod[key] = (billCountsByPeriod[key] || 0) + 1
+    })
+
     return filteredBills.map((bill) => {
       const companyName = (bill.company as any)?.name || "Unknown"
       const billAmount = bill.total_amount
@@ -435,10 +593,25 @@ export default function AnalyticsPage() {
       )
       const pswFee = pswFeeExpense?.paid_by_us || 0
       
-      // Calculate net profit: Bill Amount - Job Expenses (duty and taxes + job card) - GD Filing - Sales Tax - PSW Fee
-      const netProfit = billAmount - jobExpense - gdFiling - salesTax - pswFee
+      // Calculate gross profit: Bill Amount - Job Expenses (duty and taxes + job card) - GD Filing - Sales Tax - PSW Fee
+      const grossProfit = billAmount - jobExpense - gdFiling - salesTax - pswFee
       
-      // Calculate profit margin percentage
+      // Get monthly expenses for this bill's month/year and city, prorated by number of bills
+      const billDate = new Date(bill.date)
+      const billMonth = billDate.getMonth() + 1
+      const billYear = billDate.getFullYear()
+      const monthlyExpenseData = monthlyExpenses.find(me => 
+        me.month === billMonth && me.year === billYear && me.city === bill.city
+      )
+      const periodKey = `${billMonth}-${billYear}-${bill.city}`
+      const billsInPeriod = billCountsByPeriod[periodKey] || 1
+      const totalMonthlyExpenses = monthlyExpenseData?.total_expenses || 0
+      const monthlyExpensesAmount = totalMonthlyExpenses / billsInPeriod
+      
+      // Calculate net profit: Gross Profit - Prorated Monthly Expenses
+      const netProfit = grossProfit - monthlyExpensesAmount
+      
+      // Calculate profit margin percentage (based on net profit)
       const profitMargin = billAmount > 0 ? (netProfit / billAmount) * 100 : 0
       
       return {
@@ -452,11 +625,13 @@ export default function AnalyticsPage() {
         gdFiling,
         salesTax,
         pswFee,
+        grossProfit,
+        monthlyExpenses: monthlyExpensesAmount,
         netProfit,
         profitMargin
       }
-    }).sort((a, b) => b.netProfit - a.netProfit) // Sort by net profit descending
-  }, [filteredBills, jobExpenses, companies])
+    }).sort((a, b) => b.grossProfit - a.grossProfit) // Sort by gross profit descending
+  }, [filteredBills, jobExpenses, companies, monthlyExpenses])
 
   // Calculate summary statistics for profit margins
   const profitSummary = useMemo(() => {
@@ -469,6 +644,8 @@ export default function AnalyticsPage() {
         totalGDFiling: 0,
         totalSalesTax: 0,
         totalPswFee: 0,
+        totalGrossProfit: 0,
+        totalMonthlyExpenses: 0,
         totalNetProfit: 0,
         averageProfitMargin: 0,
         billCount: 0
@@ -482,6 +659,8 @@ export default function AnalyticsPage() {
     const totalGDFiling = profitMarginData.reduce((sum, d) => sum + d.gdFiling, 0)
     const totalSalesTax = profitMarginData.reduce((sum, d) => sum + d.salesTax, 0)
     const totalPswFee = profitMarginData.reduce((sum, d) => sum + d.pswFee, 0)
+    const totalGrossProfit = profitMarginData.reduce((sum, d) => sum + d.grossProfit, 0)
+    const totalMonthlyExpenses = profitMarginData.reduce((sum, d) => sum + d.monthlyExpenses, 0)
     const totalNetProfit = profitMarginData.reduce((sum, d) => sum + d.netProfit, 0)
     const averageProfitMargin = profitMarginData.reduce((sum, d) => sum + d.profitMargin, 0) / profitMarginData.length
     
@@ -493,6 +672,8 @@ export default function AnalyticsPage() {
       totalGDFiling,
       totalSalesTax,
       totalPswFee,
+      totalGrossProfit,
+      totalMonthlyExpenses,
       totalNetProfit,
       averageProfitMargin,
       billCount: profitMarginData.length
@@ -756,6 +937,7 @@ export default function AnalyticsPage() {
             <TabsTrigger value="companies">Top Companies</TabsTrigger>
             <TabsTrigger value="comparison">Year Comparison</TabsTrigger>
             <TabsTrigger value="profit">Profit Margin</TabsTrigger>
+            <TabsTrigger value="expenses">Monthly Expenses</TabsTrigger>
           </TabsList>
 
           {/* Monthly Trends */}
@@ -1312,7 +1494,26 @@ export default function AnalyticsPage() {
                 </motion.div>
                 
                 <motion.div variants={itemVariants}>
-                  <Card className={`bg-gradient-to-br ${profitSummary.totalNetProfit >= 0 ? 'from-green-500 to-green-600' : 'from-red-500 to-red-600'} text-white`}>
+                  <Card className={`bg-gradient-to-br ${profitSummary.totalGrossProfit >= 0 ? 'from-green-500 to-green-600' : 'from-red-500 to-red-600'} text-white`}>
+                    <CardContent className="pt-6">
+                      <div className="text-sm font-medium mb-1">Gross Profit</div>
+                      <div className="text-2xl font-bold">PKR {profitSummary.totalGrossProfit.toLocaleString()}</div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+                
+                <motion.div variants={itemVariants}>
+                  <Card className="bg-gradient-to-br from-indigo-500 to-indigo-600 text-white">
+                    <CardContent className="pt-6">
+                      <div className="text-sm font-medium mb-1">Monthly Expenses</div>
+                      <div className="text-2xl font-bold">PKR {profitSummary.totalMonthlyExpenses.toLocaleString()}</div>
+                      <div className="text-xs mt-1 opacity-90">Total monthly operating expenses</div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+                
+                <motion.div variants={itemVariants}>
+                  <Card className={`bg-gradient-to-br ${profitSummary.totalNetProfit >= 0 ? 'from-emerald-500 to-emerald-600' : 'from-red-500 to-red-600'} text-white`}>
                     <CardContent className="pt-6">
                       <div className="text-sm font-medium mb-1">Net Profit</div>
                       <div className="text-2xl font-bold">PKR {profitSummary.totalNetProfit.toLocaleString()}</div>
@@ -1335,7 +1536,7 @@ export default function AnalyticsPage() {
                 <CardHeader>
                   <CardTitle>Bill-wise Profit Analysis</CardTitle>
                   <CardDescription>
-                    Showing {profitMarginData.length} bills | Formula: Net Profit = Bill Amount - Job Expenses (sum of job card and duty and taxes already shown) - GD Filing - Sales Tax - PSW Fee
+                    Showing {profitMarginData.length} bills | Formula: Gross Profit = Bill Amount - Job Expenses - GD Filing - Sales Tax - PSW Fee
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -1359,7 +1560,7 @@ export default function AnalyticsPage() {
                             <th className="px-4 py-3 text-right font-semibold text-purple-600">GD Filing</th>
                             <th className="px-4 py-3 text-right font-semibold text-pink-600">Sales Tax</th>
                             <th className="px-4 py-3 text-right font-semibold text-amber-600">PSW Fee</th>
-                            <th className="px-4 py-3 text-right font-semibold text-green-600">Net Profit</th>
+                            <th className="px-4 py-3 text-right font-semibold text-lime-600">Gross Profit</th>
                             <th className="px-4 py-3 text-right font-semibold text-teal-600">Margin %</th>
                           </tr>
                         </thead>
@@ -1392,8 +1593,8 @@ export default function AnalyticsPage() {
                               <td className="px-4 py-3 text-right text-amber-600">
                                 PKR {row.pswFee.toLocaleString()}
                               </td>
-                              <td className={`px-4 py-3 text-right font-bold ${row.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                PKR {row.netProfit.toLocaleString()}
+                              <td className={`px-4 py-3 text-right font-semibold ${row.grossProfit >= 0 ? 'text-lime-600' : 'text-red-600'}`}>
+                                PKR {row.grossProfit.toLocaleString()}
                               </td>
                               <td className={`px-4 py-3 text-right font-bold ${row.profitMargin >= 0 ? 'text-teal-600' : 'text-yellow-600'}`}>
                                 {row.profitMargin.toFixed(2)}%
@@ -1411,8 +1612,8 @@ export default function AnalyticsPage() {
                             <td className="px-4 py-3 text-right text-purple-600">PKR {profitSummary.totalGDFiling.toLocaleString()}</td>
                             <td className="px-4 py-3 text-right text-pink-600">PKR {profitSummary.totalSalesTax.toLocaleString()}</td>
                             <td className="px-4 py-3 text-right text-amber-600">PKR {profitSummary.totalPswFee.toLocaleString()}</td>
-                            <td className={`px-4 py-3 text-right ${profitSummary.totalNetProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                              PKR {profitSummary.totalNetProfit.toLocaleString()}
+                            <td className={`px-4 py-3 text-right ${profitSummary.totalGrossProfit >= 0 ? 'text-lime-600' : 'text-red-600'}`}>
+                              PKR {profitSummary.totalGrossProfit.toLocaleString()}
                             </td>
                             <td className={`px-4 py-3 text-right ${profitSummary.averageProfitMargin >= 0 ? 'text-teal-600' : 'text-yellow-600'}`}>
                               {profitSummary.averageProfitMargin.toFixed(2)}%
@@ -1422,6 +1623,250 @@ export default function AnalyticsPage() {
                       </table>
                     </div>
                   )}
+                </CardContent>
+              </Card>
+
+              {/* Net Profit Chart */}
+              <Card className="shadow-lg mt-6">
+                <CardHeader>
+                  <CardTitle>Net Profit Trend</CardTitle>
+                  <CardDescription>Monthly net profit after deducting all expenses</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ResponsiveContainer width="100%" height={400}>
+                    <BarChart data={profitMarginData.slice(0, 20)}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis 
+                        dataKey="billNo" 
+                        angle={-45} 
+                        textAnchor="end" 
+                        height={80}
+                        fontSize={12}
+                      />
+                      <YAxis />
+                      <Tooltip 
+                        formatter={(value: number) => [`PKR ${value.toLocaleString()}`, 'Net Profit']}
+                        contentStyle={{ backgroundColor: 'rgba(255, 255, 255, 0.95)', border: '1px solid #ccc' }}
+                      />
+                      <Legend />
+                      <Bar dataKey="netProfit" name="Net Profit (PKR)" radius={[4, 4, 0, 0]}>
+                        {profitMarginData.slice(0, 20).map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.netProfit >= 0 ? '#10B981' : '#EF4444'} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+            </motion.div>
+          </TabsContent>
+
+          {/* Monthly Expenses Management */}
+          <TabsContent value="expenses">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              <Card className="shadow-lg">
+                <CardHeader>
+                  <CardTitle>Monthly Expenses Management</CardTitle>
+                  <CardDescription>
+                    Manage monthly operating expenses that are deducted from gross profit to calculate net profit
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {/* Month/Year Selector */}
+                  <div className="grid grid-cols-2 gap-4 mb-6">
+                    <div>
+                      <Label htmlFor="expense-month">Month</Label>
+                      <Select value={selectedExpenseMonth.toString()} onValueChange={(value) => setSelectedExpenseMonth(parseInt(value))}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="1">January</SelectItem>
+                          <SelectItem value="2">February</SelectItem>
+                          <SelectItem value="3">March</SelectItem>
+                          <SelectItem value="4">April</SelectItem>
+                          <SelectItem value="5">May</SelectItem>
+                          <SelectItem value="6">June</SelectItem>
+                          <SelectItem value="7">July</SelectItem>
+                          <SelectItem value="8">August</SelectItem>
+                          <SelectItem value="9">September</SelectItem>
+                          <SelectItem value="10">October</SelectItem>
+                          <SelectItem value="11">November</SelectItem>
+                          <SelectItem value="12">December</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="expense-year">Year</Label>
+                      <Select value={selectedExpenseYear.toString()} onValueChange={(value) => setSelectedExpenseYear(parseInt(value))}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="2024">2024</SelectItem>
+                          <SelectItem value="2025">2025</SelectItem>
+                          <SelectItem value="2026">2026</SelectItem>
+                          <SelectItem value="2027">2027</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Karachi Expenses */}
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg">Karachi Office</CardTitle>
+                        <CardDescription>Total monthly expenses</CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div>
+                          <Label htmlFor="kar-total">Total Expenses (PKR)</Label>
+                          <Input
+                            id="kar-total"
+                            type="number"
+                            value={expenseFormData.kar_total_expenses}
+                            onChange={(e) => setExpenseFormData(prev => ({ ...prev, kar_total_expenses: parseFloat(e.target.value) || 0 }))}
+                            placeholder="0"
+                          />
+                        </div>
+                        <div className="p-3 bg-blue-50 rounded-lg">
+                          <p className="text-sm text-blue-700">
+                            <strong>Total: PKR {expenseFormData.kar_total_expenses.toLocaleString()}</strong>
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* Lahore Expenses */}
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg">Lahore Office</CardTitle>
+                        <CardDescription>Detailed expense breakdown</CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label htmlFor="lhr-electricity">Electricity</Label>
+                            <Input
+                              id="lhr-electricity"
+                              type="number"
+                              value={expenseFormData.lhr_electricity}
+                              onChange={(e) => setExpenseFormData(prev => ({ ...prev, lhr_electricity: parseFloat(e.target.value) || 0 }))}
+                              placeholder="0"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="lhr-telephone">Telephone</Label>
+                            <Input
+                              id="lhr-telephone"
+                              type="number"
+                              value={expenseFormData.lhr_telephone}
+                              onChange={(e) => setExpenseFormData(prev => ({ ...prev, lhr_telephone: parseFloat(e.target.value) || 0 }))}
+                              placeholder="0"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="lhr-entertainment">Entertainment</Label>
+                            <Input
+                              id="lhr-entertainment"
+                              type="number"
+                              value={expenseFormData.lhr_entertainment}
+                              onChange={(e) => setExpenseFormData(prev => ({ ...prev, lhr_entertainment: parseFloat(e.target.value) || 0 }))}
+                              placeholder="0"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="lhr-marketing">Marketing</Label>
+                            <Input
+                              id="lhr-marketing"
+                              type="number"
+                              value={expenseFormData.lhr_marketing}
+                              onChange={(e) => setExpenseFormData(prev => ({ ...prev, lhr_marketing: parseFloat(e.target.value) || 0 }))}
+                              placeholder="0"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="lhr-conveyance">Conveyance</Label>
+                            <Input
+                              id="lhr-conveyance"
+                              type="number"
+                              value={expenseFormData.lhr_conveyance}
+                              onChange={(e) => setExpenseFormData(prev => ({ ...prev, lhr_conveyance: parseFloat(e.target.value) || 0 }))}
+                              placeholder="0"
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="lhr-salary">Salary</Label>
+                            <Input
+                              id="lhr-salary"
+                              type="number"
+                              value={expenseFormData.lhr_salary}
+                              onChange={(e) => setExpenseFormData(prev => ({ ...prev, lhr_salary: parseFloat(e.target.value) || 0 }))}
+                              placeholder="0"
+                            />
+                          </div>
+                          <div className="col-span-2">
+                            <Label htmlFor="lhr-house">House Expense</Label>
+                            <Input
+                              id="lhr-house"
+                              type="number"
+                              value={expenseFormData.lhr_house}
+                              onChange={(e) => setExpenseFormData(prev => ({ ...prev, lhr_house: parseFloat(e.target.value) || 0 }))}
+                              placeholder="0"
+                            />
+                          </div>
+                        </div>
+                        <div className="p-3 bg-green-50 rounded-lg">
+                          <p className="text-sm text-green-700">
+                            <strong>Total: PKR {(
+                              expenseFormData.lhr_electricity +
+                              expenseFormData.lhr_telephone +
+                              expenseFormData.lhr_entertainment +
+                              expenseFormData.lhr_marketing +
+                              expenseFormData.lhr_conveyance +
+                              expenseFormData.lhr_salary +
+                              expenseFormData.lhr_house
+                            ).toLocaleString()}</strong>
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Save Button */}
+                  <div className="mt-6 flex justify-end">
+                    <Button 
+                      onClick={saveMonthlyExpenses} 
+                      disabled={savingExpenses}
+                      className="px-8"
+                    >
+                      {savingExpenses ? 'Saving...' : 'Save Expenses'}
+                    </Button>
+                  </div>
+
+                  {/* Summary */}
+                  <div className="mt-6 p-4 bg-gray-50 rounded-lg">
+                    <h3 className="font-semibold mb-2">Total Monthly Expenses</h3>
+                    <div className="text-center">
+                      <span className="text-2xl font-bold text-gray-900">
+                        PKR {(
+                          expenseFormData.kar_total_expenses +
+                          expenseFormData.lhr_electricity +
+                          expenseFormData.lhr_telephone +
+                          expenseFormData.lhr_entertainment +
+                          expenseFormData.lhr_marketing +
+                          expenseFormData.lhr_conveyance +
+                          expenseFormData.lhr_salary +
+                          expenseFormData.lhr_house
+                        ).toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             </motion.div>
