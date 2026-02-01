@@ -1631,6 +1631,16 @@ export default function HomePage() {
                 Analytics
               </Button>
             )}
+            {isAdmin && (
+              <Button 
+                variant="ghost" 
+                className="flex items-center gap-2 h-10 px-4 py-2 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                onClick={() => router.push("/assets")}
+              >
+                <DollarSign className="h-4 w-4" />
+                Total Assets
+              </Button>
+            )}
           </TabsList>
 
           {isAdmin && (
